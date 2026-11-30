@@ -13,8 +13,9 @@ environment is Python 3.10.12 with numpy 2.2.6, scipy 1.15.3, scikit-learn
 
 ### The CI commands, run locally
 
-These are the steps of `.github/workflows/ci.yml`. The workflow has **not**
-run on the 0.2.0 code, because nothing has been pushed.
+These are the steps of `.github/workflows/ci.yml`. The local runs in this
+table were made before anything was pushed; the remote runs are under
+"Remote CI" below.
 
 | Command | Experiment environment (all extras) | Fresh venv, `pip install -e '.[dev,experiments]'`, Python 3.10.12 | Same, Python 3.12.13 |
 |---|---|---|---|
@@ -87,9 +88,31 @@ run on the 0.2.0 code, because nothing has been pushed.
 The findings are in `results/v0.2/REPORT.md`. The registered hypotheses were
 not supported; no superiority over SMOTE is claimed.
 
+### Remote CI
+
+`main` (`32de9e5..82bcfdd`) and then the tag `v0.2.0` were pushed on
+2026-11-30, at 22:36 and 22:39 KST. Each push started the workflow on commit
+`82bcfdd`, and both runs succeeded on all four Python versions.
+
+| Run | Trigger | Python 3.10 | 3.11 | 3.12 | 3.13 |
+|---|---|---|---|---|---|
+| [46430114830](https://github.com/hublemon/adaptive-tangent-space-smote/actions/runs/46430114830) | push to `main` | success | success | success | success |
+| [46430537188](https://github.com/hublemon/adaptive-tangent-space-smote/actions/runs/46430537188) | push of `v0.2.0` | success | success | success | success |
+
+In all eight jobs pytest reported 273 passed and 6 skipped with 98% coverage
+of 1,009 statements, `ruff check .` passed, the quickstart exited 0, and
+`twine check` passed for the wheel and the sdist. The 6 skipped tests are the
+ones that need the `comparators` extra, as in the fresh local environments.
+
+The commit that adds this section comes after the tag. The tag itself still
+points at `82bcfdd`, the commit both runs tested.
+
 ### Not verified
 
-- Remote CI on 0.2.0, and Python 3.11 and 3.13.
+- Python 3.11 and 3.13 locally; they were checked only by the remote runs
+  above.
+- The tests that need the `comparators` extra on any Python other than
+  3.10.12; the remote workflow does not install that extra.
 - Timings on another machine. The cost figures are single-machine,
   single-thread measurements.
 - The three smote-variants comparators were run only with the dependency set
