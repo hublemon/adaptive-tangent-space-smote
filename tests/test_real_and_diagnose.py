@@ -1,13 +1,17 @@
 """The real-data runner on stand-in datasets, and the diagnosis report."""
 
+import importlib
+
 import numpy as np
 import pandas as pd
 import pytest
 
 yaml = pytest.importorskip("yaml")
 
+# The package exports the function ``diagnose``; this is the module of the same name.
+diagnosis = importlib.import_module("ats_smote.diagnose")
+
 from ats_smote import AdaptiveTangentSpaceSMOTE  # noqa: E402
-from ats_smote import diagnose as diagnosis  # noqa: E402
 from ats_smote.bench import make_dgp  # noqa: E402
 from experiments import run_real  # noqa: E402
 
@@ -146,10 +150,8 @@ def test_diagnose_reports_structure_without_fitting_the_argument():
 
 def test_usage_rule_evaluation():
     summary = dict(local_dimension_median=2.0, n_minority=100)
-    assert diagnosis.evaluate_usage_rule(summary, rule=None) == (
-        dict(defined=False)
-        if diagnosis.USAGE_RULE is None
-        else diagnosis.evaluate_usage_rule(summary)
+    assert diagnosis.evaluate_usage_rule(summary, rule=None) == diagnosis.evaluate_usage_rule(
+        summary, diagnosis.USAGE_RULE
     )
     rule = dict(
         source="unit test",
@@ -164,6 +166,21 @@ def test_usage_rule_evaluation():
     assert diagnosis.evaluate_usage_rule(dict(summary, n_minority=200), rule)["expected"] == "gain"
     low = dict(source="x", conditions={"overlap": ("n3", "<=", 0.2)})
     assert diagnosis.evaluate_usage_rule(dict(n3=0.1), low)["expected"] == "gain"
+
+
+def test_registered_usage_rule_expects_no_gain_for_any_dataset():
+    """The synthetic phase diagram showed no gain cell, so the rule has no conditions."""
+    rule = diagnosis.USAGE_RULE
+    assert rule["conditions"] == {} and rule["when_met"] == rule["otherwise"] == "no gain"
+    for summary in (dict(n_minority=10), dict(n_minority=10000, local_dimension_median=3.0)):
+        outcome = diagnosis.evaluate_usage_rule(summary)
+        assert outcome["defined"] and outcome["expected"] == "no gain"
+    import ats_smote
+
+    assert ats_smote.diagnose is diagnosis.diagnose
+    X, y = make_dgp("S1", r=2, D=6, sigma=0.02, seed=0).sample(60, 600, np.random.default_rng(0))
+    text = ats_smote.format_diagnosis(ats_smote.diagnose(X, y))
+    assert "usage rule: expected no gain" in text and "grid_nmin_r.csv" in text
 
 
 def test_meta_feature_functions():

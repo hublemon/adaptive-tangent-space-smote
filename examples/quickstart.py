@@ -7,7 +7,7 @@ from sklearn.metrics import average_precision_score, balanced_accuracy_score
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
-from ats_smote import AdaptiveTangentSpaceSMOTE
+from ats_smote import AdaptiveTangentSpaceSMOTE, diagnose, format_diagnosis
 
 
 def main():
@@ -17,6 +17,8 @@ def main():
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.3, stratify=y, random_state=42
     )
+    print("Before resampling (training rows only):")
+    print(format_diagnosis(diagnose(X_train, y_train)))
     model = Pipeline(
         [
             ("scale", StandardScaler()),

@@ -12,18 +12,18 @@ from pathlib import Path
 
 import pandas as pd
 
-from ats_smote import diagnose as diagnosis
+from ats_smote.diagnose import USAGE_RULE, evaluate_usage_rule
 
 from .common import ROOT
 
 
 def classify(meta, rule=None):
-    rule = diagnosis.USAGE_RULE if rule is None else rule
+    rule = USAGE_RULE if rule is None else rule
     if rule is None:
         raise SystemExit("USAGE_RULE is not defined yet.")
     records = []
     for row in meta.to_dict("records"):
-        outcome = diagnosis.evaluate_usage_rule(row, rule)
+        outcome = evaluate_usage_rule(row, rule)
         record = dict(dataset=row["dataset"], expected=outcome["expected"])
         for name, check in outcome["conditions"].items():
             record[f"{name}_value"] = check["value"]

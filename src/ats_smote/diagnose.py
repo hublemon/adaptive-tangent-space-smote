@@ -20,9 +20,22 @@ from .validation import validate_data
 MINORITY_TYPES = ("safe", "borderline", "rare", "outlier")
 
 # Conditions under which the synthetic phase diagram favours tangent simplices
-# over segments (contrast P1). Written from the synthetic results before any
-# real-data result was produced; see docs/WHEN_TO_USE.md. ``None`` until then.
-USAGE_RULE = None
+# over segments with the same rules (contrast P1). Written from the synthetic
+# results before any real-data result was produced; see docs/WHEN_TO_USE.md.
+#
+# In the registered (n_min, r) grid no cell showed a gain: all 40 cells of
+# families S1 and S2 were "equivalent" or "undetermined" against the ROPE of
+# +/- 0.005 AP, and the largest mean difference was +0.0044. The registered
+# consequence is a rule without conditions: no dataset is expected to gain.
+USAGE_RULE = dict(
+    source=(
+        "results/v0.2/tables/grid_nmin_r.csv, contrast P1 (G3A2 - G0A2): "
+        "no cell of the (n_min, r) grid shows a gain"
+    ),
+    conditions={},
+    when_met="no gain",
+    otherwise="no gain",
+)
 
 
 def standardize(X):
@@ -116,9 +129,11 @@ def discrete_feature_share(X, max_unique=10):
 def evaluate_usage_rule(report, rule=None):
     """Compare a report with ``USAGE_RULE``.
 
-    Returns ``dict(defined=False)`` while no rule is set, otherwise the rule's
-    conditions with their outcome and ``expected`` ("gain" when every
-    condition holds, else "no gain").
+    A rule is ``dict(source, conditions, when_met, otherwise)``: ``conditions``
+    maps a name to ``(summary key, ">=" or "<=", threshold)``; the expectation
+    is ``when_met`` (default "gain") if every condition holds and ``otherwise``
+    (default "no gain") if not. A rule without conditions always returns
+    ``when_met``. Returns ``dict(defined=False)`` when no rule is set.
     """
     rule = USAGE_RULE if rule is None else rule
     if rule is None:
@@ -131,12 +146,8 @@ def evaluate_usage_rule(report, rule=None):
             key=key, value=value, operator=operator, threshold=threshold, met=passed
         )
     met = all(check["met"] for check in checks.values())
-    return dict(
-        defined=True,
-        conditions=checks,
-        expected="gain" if met else "no gain",
-        source=rule["source"],
-    )
+    expected = rule.get("when_met", "gain") if met else rule.get("otherwise", "no gain")
+    return dict(defined=True, conditions=checks, expected=expected, source=rule["source"])
 
 
 def diagnose(X, y, sampler=None, *, scale=True, max_generated=2000, random_state=0):
@@ -257,7 +268,8 @@ def format_diagnosis(report):
     ]
     rule = report["usage_rule"]
     if rule["defined"]:
-        lines.append(f"usage rule: expected {rule['expected']}")
+        lines.append(f"usage rule: expected {rule['expected']} over filtered segments")
+        lines.append(f"  basis: {rule['source']}")
         for name, check in rule["conditions"].items():
             lines.append(
                 f"  {'met    ' if check['met'] else 'not met'} {name}: {check['key']} = "
