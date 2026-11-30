@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from analysis import cost, real, report, stats, synthetic
+from analysis import cost, real, report, stats, synthetic, tables_md
 from experiments.arms import ARM_SETS
 
 CENTRE = dict(r=2, D=10, n_min=40, IR=20, sigma=0.05, radius=1.0, n_patches=2, rho_obs=1.0)
@@ -320,3 +320,21 @@ def test_cost_report_ratios_bounds_and_slopes(tmp_path, capsys):
 def test_contrast_labels_cover_the_registered_contrasts():
     assert set(report.CONTRAST_LABELS) == set(stats.CONTRASTS)
     assert "matched spread" in report.CONTRAST_LABELS["P7"]
+
+
+def test_markdown_tables_are_rendered_from_the_csv_tables(synthetic_report, tmp_path, capsys):
+    base, _ = synthetic_report
+    tables_md.main(["--base", str(base)])
+    text = (base / "TABLES.md").read_text()
+    assert "## 주 가족: S1·S2 중심점의 P1–P7" in text and "| S1 | P1 | 16 |" in text
+    assert "구성상" in text and "예측 영역" in text and "실패한 행은 없다" in text
+    assert "## 실데이터" not in text
+    fabricate_real(tmp_path)
+    real.build(tmp_path)
+    tables_md.main(["--base", str(tmp_path)])
+    text = (tmp_path / "TABLES.md").read_text()
+    assert "## 실데이터: 데이터셋 간 검정" in text and "P1 (primary)" in text
+    assert "이득 기대" in text and "adasyn: failed" in text
+    assert tables_md.number(float("nan")) == "–" and tables_md.number(0.01234, 3, True) == "+0.012"
+    assert tables_md.interval(-0.001, 0.002) == "[-0.0010, +0.0020]"
+    capsys.readouterr()
