@@ -8,3 +8,4 @@ recursive-include tests *.py
 recursive-include results *.csv *.csv.gz *.json *.md *.png
 prune results/smoke
 prune results/v0.2/_work
+exclude docs/FABLE_PROMPT.md

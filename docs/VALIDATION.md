@@ -1,4 +1,94 @@
-# Validation evidence — 2026-11-20
+# Validation evidence
+
+Two sections: version 0.2.0 (2026-11-30) and, below it, the unchanged record
+for version 0.1.0 (2026-11-20). Every command listed was run; nothing here is
+a remote CI result unless it says so.
+
+## Version 0.2.0 — 2026-11-30
+
+Machine: Linux 6.8, Intel i7-11800H (8 cores), 15 GB. The experiment
+environment is Python 3.10.12 with numpy 2.2.6, scipy 1.15.3, scikit-learn
+1.7.2 and imbalanced-learn 0.14.0 (`requirements-reproduce.txt`,
+`results/v0.2/environment.json`).
+
+### The CI commands, run locally
+
+These are the steps of `.github/workflows/ci.yml`. The workflow has **not**
+run on the 0.2.0 code, because nothing has been pushed.
+
+| Command | Experiment environment (all extras) | Fresh venv, `pip install -e '.[dev,experiments]'`, Python 3.10.12 | Same, Python 3.12.13 |
+|---|---|---|---|
+| `python -m pytest --cov=ats_smote --cov-report=term-missing` | 279 passed | 273 passed, 6 skipped | 273 passed, 6 skipped |
+| `ruff check .` | passed | passed | passed |
+| `python examples/quickstart.py` | exit 0 | exit 0 | exit 0 |
+| `python -m build` | sdist and wheel built | not run | not run |
+| `python -m twine check dist/*` | both passed | not run | not run |
+
+- The fresh environments resolved numpy 2.2.6 / scipy 1.15.3 (Python 3.10) and
+  numpy 2.5.5 / scipy 1.18.1 (Python 3.12), with scikit-learn 1.7.2 and
+  imbalanced-learn 0.14.2. Python 3.11 and 3.13 were not tried locally.
+- The 6 skipped tests need the `comparators` extra (baycomp, smote-variants,
+  imbalanced-learn-extra, pyloras), which the CI workflow does not install.
+- Statement coverage of `src/ats_smote` is 98% (1,009 statements, 23 missed);
+  `sampler.py`, `acceptance.py` and `validation.py` are at 100%.
+- Quickstart output was identical in both fresh environments apart from
+  timings: AP 0.5694, balanced accuracy 0.8000, 328 synthetic rows
+  (209 simplex, 119 segment, 0 duplicate) from 635 attempts.
+- The Python block in `README.md` ran without error.
+- The wheel (37 kB) was installed into a separate Python 3.12 environment; the
+  module loaded from site-packages and `fit_resample` ran. The sdist is 21.8 MB
+  because it carries the raw result rows (`results/v0.2/main/rows.csv.gz` is
+  16.2 MB).
+- `pip check` reports no conflict in the fresh environments. In the experiment
+  environment it reports the undeclared-but-unused dependencies of
+  smote-variants (tensorflow, keras, mkl, statistics), which was installed
+  with `--no-deps` on purpose (`docs/PROGRESS.md`, decision D4).
+
+### What the 279 tests cover
+
+| File | Tests | Subject |
+|---|---:|---|
+| `test_sampler.py` | 87 | API, row counts, seeds, fallbacks, removed arguments, metadata, diagnostics, acceptance rules, independence from `batch_size` and `n_jobs`, kd-tree and brute-force agreement |
+| `test_properties.py` | 48 | equivariance under rigid motion and scaling, SMOTE equivalence at `max_dim=1` without rules, simplex and projection invariants, experiment hooks |
+| `test_geometry.py` | 17 | local PCA and the four dimension estimators |
+| `test_bench.py` | 31 | generators S1–S4, Bayes posterior, benchmark metrics |
+| `test_baselines.py` | 10 | Simplicial SMOTE (re-implementation) |
+| `test_runner.py`, `test_experiments.py` | 61 | arms, configurations, resumable runners, weighted test metrics |
+| `test_analysis.py`, `test_report.py`, `test_real_and_diagnose.py` | 24 | contrasts, intervals and verdicts, multiple-comparison corrections, table and report builders, `diagnose` |
+| `test_pipeline.py` | 1 | use inside an imbalanced-learn `Pipeline` with cross-validation |
+
+### Experiments
+
+- Stage-1 gate (`results/v0.2/stage1_gate.json`): on the sparse annulus the
+  intrusion rate of the candidate generator without rules is 0.503, against
+  0.992 for the 0.1.0 generator and 0.267 for SMOTE.
+- Synthetic main run: 86 cells, 2,640 (cell, replicate) jobs, 146,340 rows, no
+  failure. All rows carry commit `f83c00d`, a clean working tree and the
+  SHA-256 of the preregistration.
+- Real data: 26 datasets, 370 splits, 25,160 rows, no failure and no timeout.
+  All rows carry commit `74abfa2` and a clean working tree. `protein_homo` was
+  excluded by the size rule registered beforehand.
+- Cost: 125 (method, data, size) measurements, 123 completed and 2 stopped at
+  the 600-second limit (the default configuration and its kd-tree variant at
+  one million rows).
+- Order of commitments: the preregistration was committed before the main
+  run and the usage rule before the real-data run. Hashes and file checksums
+  are in `docs/PROGRESS.md`.
+- `python -m analysis.report all` and `python -m analysis.tables_md` rebuild
+  every table and figure in `results/v0.2` from the committed rows.
+
+The findings are in `results/v0.2/REPORT.md`. The registered hypotheses were
+not supported; no superiority over SMOTE is claimed.
+
+### Not verified
+
+- Remote CI on 0.2.0, and Python 3.11 and 3.13.
+- Timings on another machine. The cost figures are single-machine,
+  single-thread measurements.
+- The three smote-variants comparators were run only with the dependency set
+  described in D4.
+
+## Version 0.1.0 — 2026-11-20
 
 Local execution: Linux; Python 3.10.12 for experiments. Numerical dependencies are pinned in
 requirements-reproduce.txt; the complete experiment environment is in
@@ -61,21 +151,7 @@ distribution inspection found examples/experiments were omitted by default;
 MANIFEST.in now includes the reproducibility materials. No sampler defaults were
 changed in response to benchmark scores.
 
-GitHub Actions was not activated: the authenticated hublemon HTTPS credential
-lacks the workflow scope, and the available SSH key is a deploy key for another
-repository. The prepared Python 3.10–3.13 workflow is preserved as
-`docs/github-actions-ci.yml`, outside the active workflows directory. No remote
-CI success is claimed. To activate it after renewing the appropriate credential:
-
-```bash
-gh auth refresh -h github.com -s workflow
-mkdir -p .github/workflows
-cp docs/github-actions-ci.yml .github/workflows/ci.yml
-git add .github/workflows/ci.yml
-git commit -m 'Enable Python compatibility CI'
-git push
-```
-
-This scope limitation affects workflow activation; package code, local test
-results, experiments and release archives can be published with the existing
-repository permission.
+When 0.1.0 was prepared the CI workflow could not be pushed (the credential
+lacked the `workflow` scope). It was added afterwards through the GitHub web
+interface (commit `32de9e5`) and its one run, on the 0.1.0 code, succeeded.
+`docs/github-actions-ci.yml` is an identical copy of `.github/workflows/ci.yml`.
