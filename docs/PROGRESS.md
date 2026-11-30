@@ -13,8 +13,10 @@
 | 무엇 | 커밋 | 시각 (KST) | 파일 | SHA-256 |
 | --- | --- | --- | --- | --- |
 | 사전 등록 (본실험 전) | `8f477f8ab6119cf9b6871295020fcd4164cf0aca` | 2026-11-30 17:07:56 | `docs/PREREGISTRATION.md` | `c0164484d5d92f3c3af2a0b9d01ff8480b36b184da5b18e4a28bc061446c20d7` |
+| 사용 규칙 (실데이터 실행 전) | `52160073062932a9819c51ab7bf0b62ce92631bb` | 2026-11-30 19:32:22 | `docs/WHEN_TO_USE.md` | `dbc4cb1671db94e80bf37c8e773b84fd478da22d17331fcca0957d859b0f6d1e` |
+| 〃 | 〃 | 〃 | `results/v0.2/real/prior_classification.csv` | `e18d6df38cb6edfedfc30da1536070796d16521966b53e3f3a1565ef3eab4596` |
 
-합성 본실험의 원자료 각 행에는 실행 당시 `docs/PREREGISTRATION.md`의 SHA-256(`preregistration_sha256`)과 커밋 해시(`git_commit`)가 들어 있다.
+합성 본실험과 실데이터 실험의 원자료 각 행에는 실행 당시 `docs/PREREGISTRATION.md`의 SHA-256(`preregistration_sha256`)과 커밋 해시(`git_commit`)가 들어 있다. `docs/WHEN_TO_USE.md`는 실데이터 실험 뒤에 §4를 덧붙이므로 최종본의 SHA-256은 위 값과 다르다. 위 값은 커밋 `5216007` 시점의 파일이다.
 
 ## 0단계: 시작 전 점검 (2026-11-30)
 
