@@ -71,22 +71,20 @@ def style():
 
 
 def _finish(fig, path, title, handles=None, names=None, note=None, columns=4):
-    """Title above, legend and note below the axes, then save."""
-    fig.suptitle(title, x=0.01, y=1.04, ha="left", va="bottom", fontsize=11, fontweight="bold")
-    bottom = -0.03
+    """Title above, legend and note below the axes (in inches from them), then save."""
+    height = fig.get_figheight()
+    top = max(ax.get_position().y1 for ax in fig.axes)
+    bottom = min(ax.get_position().y0 for ax in fig.axes)
+    fig.suptitle(
+        title, x=0.01, y=top + 0.45 / height, ha="left", va="bottom", fontsize=11, fontweight="bold"
+    )
+    cursor = bottom - 0.55 / height
     if handles:
-        legend = fig.legend(
-            handles,
-            names,
-            loc="upper left",
-            bbox_to_anchor=(0.01, bottom),
-            ncol=min(columns, len(names)),
-        )
-        rows = int(np.ceil(len(names) / min(columns, len(names))))
-        bottom -= 0.075 * rows * (3.2 / fig.get_figheight())
-        legend.set_in_layout(True)
+        per_row = min(columns, len(names))
+        fig.legend(handles, names, loc="upper left", bbox_to_anchor=(0.01, cursor), ncol=per_row)
+        cursor -= (0.22 * int(np.ceil(len(names) / per_row)) + 0.08) / height
     if note:
-        fig.text(0.01, bottom - 0.02, note, fontsize=8, color=MUTED, ha="left", va="top")
+        fig.text(0.01, cursor, note, fontsize=8, color=MUTED, ha="left", va="top")
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)
@@ -371,26 +369,10 @@ def critical_difference(ranks, critical_difference, path, title, highlight=()):
     style()
     ranks = ranks.sort_values()
     count = len(ranks)
-    fig, ax = plt.subplots(figsize=(7.6, 0.3 * count + 1.6))
-    low, high = 1, max(count, int(np.ceil(ranks.max())))
-    ax.set_xlim(low - 0.2, high + 0.2)
-    ax.set_ylim(-(count / 2 + 1.5) * 0.55 - 0.3, 1.6)
-    ax.hlines(0, low, high, color=TEXT, linewidth=1)
-    for tick in range(low, high + 1):
-        ax.vlines(tick, 0, 0.12, color=TEXT, linewidth=1)
-        ax.text(tick, 0.25, str(tick), ha="center", va="bottom", fontsize=8, color=MUTED)
     values = ranks.to_numpy()
+    low, high = 1, max(count, int(np.ceil(ranks.max())))
     groups = []
     if np.isfinite(critical_difference):
-        ax.plot([low, low + critical_difference], [1.15, 1.15], color=TEXT, linewidth=2)
-        ax.text(
-            low + critical_difference / 2,
-            1.25,
-            f"critical difference = {critical_difference:.2f}",
-            ha="center",
-            va="bottom",
-            fontsize=8,
-        )
         # Maximal runs of methods whose average ranks differ by less than the CD.
         for start in range(count):
             end = start
@@ -398,37 +380,56 @@ def critical_difference(ranks, critical_difference, path, title, highlight=()):
                 end += 1
             if end > start and not any(s <= start and end <= e for s, e in groups):
                 groups.append((start, end))
-    for depth, (start, end) in enumerate(groups):
-        height = -0.16 - 0.1 * depth
+    half = (count + 1) // 2
+    step = 0.5
+    offset = 0.25 + 0.12 * len(groups)
+    depth = offset + half * step + 0.3
+    fig, ax = plt.subplots(figsize=(7.8, 0.42 * (depth + 1.5)))
+    ax.set_xlim(low - 0.2, high + 0.2)
+    ax.set_ylim(-depth, 1.5)
+    ax.hlines(0, low, high, color=TEXT, linewidth=1)
+    for tick in range(low, high + 1):
+        ax.vlines(tick, 0, 0.12, color=TEXT, linewidth=1)
+        ax.text(tick, 0.22, str(tick), ha="center", va="bottom", fontsize=8, color=MUTED)
+    if np.isfinite(critical_difference):
+        ax.plot([low, low + critical_difference], [1.0, 1.0], color=TEXT, linewidth=2)
+        ax.text(
+            low + critical_difference / 2,
+            1.1,
+            f"critical difference = {critical_difference:.2f}",
+            ha="center",
+            va="bottom",
+            fontsize=8,
+        )
+    for level, (start, end) in enumerate(groups):
+        y = -0.16 - 0.12 * level
         ax.plot(
             [values[start] - 0.03, values[end] + 0.03],
-            [height, height],
+            [y, y],
             color=TEXT,
             linewidth=3,
             solid_capstyle="butt",
         )
-    offset = 0.16 + 0.1 * len(groups)
-    half = (count + 1) // 2
     for index, (name, rank) in enumerate(ranks.items()):
         left = index < half
-        level = -offset - ((index + 1) if left else (count - index)) * 0.5
+        y = -offset - ((index + 1) if left else (count - index)) * step
         edge = low - 0.15 if left else high + 0.15
         colour = SERIES[0] if name in highlight else NEUTRAL
-        ax.plot([rank, rank, edge], [0, level, level], color=colour, linewidth=1.2)
+        ax.plot([rank, rank, edge], [0, y, y], color=colour, linewidth=1.2)
         ax.plot(rank, 0, "o", color=colour, markersize=5)
         ax.text(
             edge,
-            level,
+            y,
             f"{name}  {rank:.2f} " if left else f" {rank:.2f}  {name}",
             ha="right" if left else "left",
             va="center",
             fontsize=8,
             color=TEXT,
         )
-    ax.set_ylim(-offset - (half + 1) * 0.5, 1.7)
     ax.axis("off")
     note = (
-        "Thick bars join methods whose average ranks differ by less than the critical difference."
+        "Thick bars join methods whose average ranks differ by less than the critical difference. "
+        "Blue: arms of this package."
     )
     return _finish(fig, path, title, note=note)
 

@@ -1,0 +1,66 @@
+{
+  "datasets": 26,
+  "expected_gain": 0,
+  "observed_gain": 4,
+  "hit_rate": 0.8461538461538461,
+  "hits": 22,
+  "confusion": {
+    "expected_gain_observed_gain": 0,
+    "expected_gain_observed_no gain": 0,
+    "expected_no gain_observed_gain": 4,
+    "expected_no gain_observed_no gain": 22
+  },
+  "group_difference": null,
+  "spearman": [
+    {
+      "meta_feature": "local_dimension_median",
+      "spearman": 0.008268982305947229,
+      "p": 0.9680208971232092
+    },
+    {
+      "meta_feature": "share_dimension_at_least_two",
+      "spearman": -0.02017094017094017,
+      "p": 0.9220884873072568
+    },
+    {
+      "meta_feature": "intrinsic_dimension",
+      "spearman": 0.23829059829059826,
+      "p": 0.24108772896850433
+    },
+    {
+      "meta_feature": "train_minority",
+      "spearman": -0.5439316239316239,
+      "p": 0.004074491060445512
+    },
+    {
+      "meta_feature": "minority_per_dimension",
+      "spearman": -0.4878632478632478,
+      "p": 0.011461339172620122
+    },
+    {
+      "meta_feature": "n_features",
+      "spearman": 0.02052334800672002,
+      "p": 0.9207314544019994
+    },
+    {
+      "meta_feature": "discrete_feature_share",
+      "spearman": 0.021159282906068177,
+      "p": 0.9182831799944825
+    },
+    {
+      "meta_feature": "n3",
+      "spearman": 0.1979487179487179,
+      "p": 0.332375121559518
+    },
+    {
+      "meta_feature": "type_safe",
+      "spearman": -0.4154398373649023,
+      "p": 0.03480536276163936
+    },
+    {
+      "meta_feature": "simplex_share",
+      "spearman": 0.033510002199451605,
+      "p": 0.8709043127060856
+    }
+  ]
+}

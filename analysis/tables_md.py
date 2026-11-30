@@ -227,6 +227,47 @@ def synthetic_sections(tables):
                 ["---", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:", "---:"],
             )
         )
+    secondary_path = tables / "centre_secondary_metrics.csv"
+    if secondary_path.exists():
+        secondary = pd.read_csv(secondary_path)
+        names = {"P1": "P1 (G3·A2 − G0·A2)", "A2_vs_A0": "G3·A2 − SMOTE", "vs_none": "G3·A2 − none"}
+        part = secondary[secondary["family"].isin(["S1", "S2"])].sort_values(
+            ["family", "contrast", "metric"]
+        )
+        rows = [
+            [
+                r.family,
+                names[r.contrast],
+                r.metric,
+                int(r.n),
+                number(r.mean, signed=True),
+                interval(r.ci_low, r.ci_high),
+            ]
+            for r in part.itertuples()
+        ]
+        out.append(
+            "## 보조 지표: S1·S2 중심점의 짝 차이 (95% 구간, 기술 통계)\n\n"
+            "Brier와 ECE는 작을수록 좋다. 나머지는 클수록 좋다.\n\n"
+            + markdown(
+                ["계열", "대비", "지표", "n", "평균 차이", "95% 구간"],
+                rows,
+                ["---", "---", "---", "---:", "---:", "---"],
+            )
+        )
+    by_classifier_path = tables / "centre_contrasts_by_classifier.csv"
+    if by_classifier_path.exists():
+        each = pd.read_csv(by_classifier_path)
+        part = each[each["family"].isin(["S1", "S2"])].sort_values(
+            ["family", "contrast", "classifier"]
+        )
+        out.append(
+            "## 분류기별: S1·S2 중심점의 P1, P7 (95% 구간)\n\n"
+            + markdown(
+                ["계열", "대비", "분류기", "n", "평균 ΔAP", "SD", "95% 구간", "판정", "Wilcoxon p"],
+                contrast_rows(part, ["family", "contrast", "classifier"]),
+                ["---", "---", "---", "---:", "---:", "---:", "---", "---", "---:"],
+            )
+        )
     failures = pd.read_csv(tables / "failures_synthetic.csv")
     if len(failures):
         rows = [[r.cell, r.arm, r.classifier, r.error, r.rows] for r in failures.itertuples()]

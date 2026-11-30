@@ -79,7 +79,8 @@ def build_synthetic(base=BASE):
             figures.phase_diagram(
                 part,
                 figs / f"phase_diagram_{name}.png",
-                f"{name}: {CONTRAST_LABELS[name]}, mean paired ΔAP over 30 independent datasets",
+                f"{name}: {CONTRAST_LABELS[name]}, mean paired ΔAP "
+                "(30 independent datasets per cell, 60 at the centre)",
                 bar_label="mean paired ΔAP (blue: first arm better)",
                 x_label="training minority rows (n_min)",
                 y_label="intrinsic dimension r",
@@ -103,6 +104,16 @@ def build_synthetic(base=BASE):
         "centre_contrasts_by_classifier",
         tables,
     )
+
+    # Secondary metrics at the centres: descriptive 95% intervals, no ROPE verdict.
+    secondary = []
+    at_centres = modelled[modelled["cell"].isin(centre_ids)]
+    for metric in ("roc_auc", "recall_fpr01", "recall_fpr05", "brier", "ece", "recall_default"):
+        table = synthetic.differences(at_centres, metric=metric)[["P1", "A2_vs_A0", "vs_none"]]
+        part = synthetic.summarize(table, level=0.95).drop(columns="verdict")
+        secondary.append(part.assign(metric=metric))
+    secondary = pd.concat(secondary).merge(cells[["cell", "family"]], on="cell")
+    out["secondary"] = write(secondary, "centre_secondary_metrics", tables)
 
     curve, points = synthetic.spread_tables(modelled, cells, list(centre_ids))
     if len(curve):
