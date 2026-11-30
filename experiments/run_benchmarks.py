@@ -1,5 +1,7 @@
 """python -m experiments.run_benchmarks --output results
 
+v0.1 archive: runs the frozen 0.1.0 sampler in ``experiments/legacy_v01``.
+
 Five seeds x three stratified folds, with shared splits and training-only scaling.
 Defaults and failure policies are fixed before evaluation. No model tuning.
 """
@@ -28,9 +30,8 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from ats_smote import AdaptiveTangentSpaceSMOTE
-
 from .datasets import datasets, support_metrics
+from .legacy_v01 import AdaptiveTangentSpaceSMOTE
 
 
 def samplers(seed, extras=True):

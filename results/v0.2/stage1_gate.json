@@ -1,0 +1,65 @@
+{
+  "dataset": "annulus_sparse (12 minority rows, 8 per training fold)",
+  "protocol": "5 seeds x 3 stratified folds, training-fold scaling",
+  "train_minority": 8,
+  "methods": [
+    {
+      "method": "v0.1 ats_no_boundary",
+      "intrusion_rate_mean": 0.9924657534246576,
+      "intrusion_rate_std": 0.006367600549324437,
+      "splits": 15,
+      "generated_per_split": 292.0,
+      "geometry_reasons": {
+        "selected": 120
+      }
+    },
+    {
+      "method": "smote",
+      "intrusion_rate_mean": 0.26666666666666666,
+      "intrusion_rate_std": 0.05099121155305869,
+      "splits": 15,
+      "generated_per_split": 292.0,
+      "geometry_reasons": {}
+    },
+    {
+      "method": "v0.2 G1·A0 (forced planes, no filter)",
+      "intrusion_rate_mean": 0.5031963470319635,
+      "intrusion_rate_std": 0.07813138606627998,
+      "splits": 15,
+      "generated_per_split": 292.0,
+      "geometry_reasons": {
+        "fixed": 120
+      }
+    },
+    {
+      "method": "v0.2 G1·A1 (contract + majority)",
+      "intrusion_rate_mean": 0.0,
+      "intrusion_rate_std": 0.0,
+      "splits": 15,
+      "generated_per_split": 292.0,
+      "geometry_reasons": {
+        "fixed": 120
+      }
+    },
+    {
+      "method": "v0.2 G1·A2 (contract + majority + support)",
+      "intrusion_rate_mean": 0.0,
+      "intrusion_rate_std": 0.0,
+      "splits": 15,
+      "generated_per_split": 292.0,
+      "geometry_reasons": {
+        "fixed": 120
+      }
+    },
+    {
+      "method": "v0.2 default (segments: 8 minority rows)",
+      "intrusion_rate_mean": 0.0,
+      "intrusion_rate_std": 0.0,
+      "splits": 15,
+      "generated_per_split": 292.0,
+      "geometry_reasons": {
+        "insufficient_local_data": 120
+      }
+    }
+  ]
+}

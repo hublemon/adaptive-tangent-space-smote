@@ -7,6 +7,12 @@ import numpy as np
 from scipy import sparse
 from sklearn.utils.multiclass import check_classification_targets
 
+from .acceptance import parse_acceptance
+from .geometry import ESTIMATORS
+
+PROJECTIONS = ("tangent", "ambient")
+FALLBACKS = ("duplicate", "skip", "raise")
+
 
 def validate_data(X, y):
     if sparse.issparse(X):
@@ -33,30 +39,50 @@ def validate_data(X, y):
     return X, y.copy(), classes, counts
 
 
+def _is_bool(value):
+    return isinstance(value, (bool, np.bool_))
+
+
+def _positive_integer(value):
+    return not _is_bool(value) and isinstance(value, Integral) and value >= 1
+
+
+def _finite_real(value):
+    return not _is_bool(value) and isinstance(value, Real) and bool(np.isfinite(value))
+
+
 def validate_parameters(estimator):
-    for name in ("k_neighbors", "max_dim", "max_attempts"):
-        value = getattr(estimator, name)
-        if isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral) or value < 1:
+    for name in ("k_neighbors", "max_dim", "max_attempts", "batch_size"):
+        if not _positive_integer(getattr(estimator, name)):
             raise ValueError(f"{name} must be a positive integer.")
-    for name in ("variance_threshold", "safety_ratio"):
+    if estimator.k_dim is not None and not _positive_integer(estimator.k_dim):
+        raise ValueError("k_dim must be None or a positive integer.")
+    for name in ("variance_threshold", "majority_ratio", "spread"):
         value = getattr(estimator, name)
-        if (
-            isinstance(value, (bool, np.bool_))
-            or not isinstance(value, Real)
-            or not np.isfinite(value)
-            or not 0 < value <= 1
-        ):
+        if not _finite_real(value) or not 0 < value <= 1:
             raise ValueError(f"{name} must be a finite number in (0, 1].")
-    if estimator.fallback not in ("duplicate", "raise"):
-        raise ValueError("fallback must be 'duplicate' or 'raise'.")
-    for name in ("adapt_dimension", "check_boundary", "allow_fallback"):
-        if not isinstance(getattr(estimator, name), (bool, np.bool_)):
+    ratio = estimator.support_ratio
+    if not (isinstance(ratio, str) and ratio == "auto") and not (_finite_real(ratio) and ratio > 0):
+        raise ValueError("support_ratio must be 'auto' or a positive finite number.")
+    ratio = estimator.clique_ratio
+    if ratio is not None and not (_finite_real(ratio) and ratio > 0):
+        raise ValueError("clique_ratio must be None or a positive finite number.")
+    if not isinstance(estimator.dim_estimator, str) or estimator.dim_estimator not in ESTIMATORS:
+        raise ValueError(f"dim_estimator must be one of {ESTIMATORS}.")
+    if not isinstance(estimator.projection, str) or estimator.projection not in PROJECTIONS:
+        raise ValueError(f"projection must be one of {PROJECTIONS}.")
+    if not isinstance(estimator.fallback, str) or estimator.fallback not in FALLBACKS:
+        raise ValueError(f"fallback must be one of {FALLBACKS}.")
+    for name in ("segment_fallback", "store_metadata"):
+        if not _is_bool(getattr(estimator, name)):
             raise ValueError(f"{name} must be boolean.")
+    jobs = estimator.n_jobs
+    if jobs is not None and (_is_bool(jobs) or not isinstance(jobs, Integral) or jobs == 0):
+        raise ValueError("n_jobs must be None or a nonzero integer.")
     seed = estimator.random_state
-    if seed is not None and (
-        isinstance(seed, (bool, np.bool_)) or not isinstance(seed, Integral) or seed < 0
-    ):
+    if seed is not None and (_is_bool(seed) or not isinstance(seed, Integral) or seed < 0):
         raise ValueError("random_state must be None or a nonnegative integer.")
+    return parse_acceptance(estimator.acceptance)
 
 
 def generation_count(strategy, classes, counts):

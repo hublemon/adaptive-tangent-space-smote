@@ -1,4 +1,7 @@
-"""Geometry, sample-scarcity sensitivity, and an intentionally difficult example."""
+"""Geometry, sample-scarcity sensitivity, and an intentionally difficult example.
+
+v0.1 archive: runs the frozen 0.1.0 sampler in ``experiments/legacy_v01``.
+"""
 
 import argparse
 import json
@@ -14,9 +17,8 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 from threadpoolctl import threadpool_limits
 
-from ats_smote import AdaptiveTangentSpaceSMOTE
-
 from .datasets import annulus, support_metrics, unseen_inner_boundary
+from .legacy_v01 import AdaptiveTangentSpaceSMOTE
 from .run_benchmarks import write_csv
 
 
