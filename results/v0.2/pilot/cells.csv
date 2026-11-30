@@ -1,0 +1,13 @@
+cell,family,r,D,n_min,IR,sigma,radius,n_patches,rho_obs,bayes_ap,designs,arms,classifiers
+S1_r2_D10_n40_IR20_s0.05,S1,2,10,40,20,0.05,1.0,2,1.0,0.8097857645234192,centres,48,logistic;knn;rf;hgb
+S2_r2_D10_n40_IR20_s0.05,S2,2,10,40,20,0.05,1.0,2,1.0,0.7923116124670366,centres,48,knn;rf;hgb
+S3_r2_D10_n40_IR20_s0.05_c2,S3,2,10,40,20,0.05,1.0,2,1.0,0.7962149217812471,centres,48,knn;rf;hgb
+S4_r2_D10_n40_IR20_s0.05_obs0.3,S4,2,10,40,20,0.05,1.0,2,0.3,0.7953915964471718,centres,48,knn;rf;hgb
+S1_r2_D10_n10_IR20_s0.05,S1,2,10,10,20,0.05,1.0,2,1.0,0.8055355998780294,extremes,19,logistic;knn;rf;hgb
+S1_r2_D10_n160_IR20_s0.05,S1,2,10,160,20,0.05,1.0,2,1.0,0.7994080144807981,extremes,19,logistic;knn;rf;hgb
+S1_r5_D10_n40_IR20_s0.05,S1,5,10,40,20,0.05,1.0,2,1.0,0.8728256695016859,extremes,19,logistic;knn;rf;hgb
+S1_r2_D100_n40_IR20_s0.05,S1,2,100,40,20,0.05,1.0,2,1.0,0.8127109665972035,extremes,19,logistic;knn;rf;hgb
+S1_r2_D10_n40_IR20_s0.2,S1,2,10,40,20,0.2,1.0,2,1.0,0.11520873349574108,extremes,19,logistic;knn;rf;hgb
+S1_r2_D10_n40_IR50_s0.05,S1,2,10,40,50,0.05,1.0,2,1.0,0.6467640758573777,extremes,19,logistic;knn;rf;hgb
+S2_r2_D10_n160_IR20_s0.05,S2,2,10,160,20,0.05,1.0,2,1.0,0.7965288940067176,extremes,19,knn;rf;hgb
+S2cap_r2_D10_n40_IR20_s0.05_R0.5,S2cap,2,10,40,20,0.05,0.5,2,1.0,0.787533223796379,extremes,19,knn;rf;hgb

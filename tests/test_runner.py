@@ -188,3 +188,68 @@ def test_every_arm_resamples_a_small_problem(name):
     Xr, yr = sampler.fit_resample(X, y)
     assert len(Xr) == len(yr) and np.isfinite(Xr).all()
     assert np.sum(yr == 1) > 30
+
+
+def test_weighted_test_sample_sampler_only_cells_and_design_replicates(tmp_path):
+    config = dict(
+        CONFIG,
+        test_negatives_per_positive=3,
+        designs=[
+            {"name": "models", "arms": ["none", "G3A2"], "families": ["S1"], "replicates": 3},
+            {
+                "name": "geometry",
+                "arms": ["G0A2", "G3A2"],
+                "classifiers": [],
+                "families": ["S4"],
+                "vary": {"rho_obs": [0, 1]},
+            },
+        ],
+    )
+    cells = {cell["id"]: cell for cell in run_synthetic.expand_cells(config)}
+    assert cells["S1_r2_D5_n24_IR8_s0.05"]["replicates"] == 3
+    assert cells["S4_r2_D5_n24_IR8_s0.05_obs0"]["classifiers"] == []
+    assert cells["S4_r2_D5_n24_IR8_s0.05_obs0"]["replicates"] == 2
+    rows = run(tmp_path, config)
+    models = rows[rows["family"] == "S1"]
+    assert sorted(models["rep"].unique()) == [0, 1, 2] and len(models) == 3 * 2 * 2
+    assert (models["n_test"] == 150 * 4).all()
+    assert np.allclose(models["test_negative_weight"], 8 / 3)
+    assert models["ap"].between(0, 1).all()
+    geometry = rows[rows["family"] == "S4"]
+    assert set(geometry["classifier"]) == {"sampler_only"} and len(geometry) == 2 * 2 * 2
+    assert geometry["ap"].isna().all() and geometry["intrusion_rate"].notna().all()
+    assert set(geometry["status"]) == {"ok"}
+    listed = pd.read_csv(tmp_path / "out" / "cells.csv").set_index("cell")
+    assert listed.loc["S1_r2_D5_n24_IR8_s0.05", "replicates"] == 3
+
+
+def test_weighted_average_precision_estimates_the_population_value():
+    from sklearn.metrics import average_precision_score
+
+    from ats_smote.bench import metrics as bench
+
+    rng = np.random.default_rng(0)
+    positives, negatives = rng.normal(1.5, 1, 4000), rng.normal(0, 1, 80000)
+    score = np.r_[positives, negatives]
+    y = np.r_[np.ones(4000), np.zeros(80000)].astype(int)
+    kept = np.r_[np.arange(4000), 4000 + np.arange(20000)]
+    weight = np.where(y[kept] == 1, 1.0, 4.0)
+    full = average_precision_score(y, score)
+    weighted = average_precision_score(y[kept], score[kept], sample_weight=weight)
+    unweighted = average_precision_score(y[kept], score[kept])
+    assert abs(weighted - full) < 0.01 < abs(unweighted - full)
+    assert (
+        abs(
+            bench.recall_at_fpr(y[kept], score[kept], 0.05, weight)
+            - bench.recall_at_fpr(y, score, 0.05)
+        )
+        < 0.02
+    )
+    probability = 1 / (1 + np.exp(-score))
+    assert (
+        abs(
+            bench.expected_calibration_error(y[kept], probability[kept], sample_weight=weight)
+            - bench.expected_calibration_error(y, probability)
+        )
+        < 0.01
+    )

@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-- 0–2단계 통과. 3단계(파일럿) 진행 중.
+- 0–3단계 통과. 사전 등록 커밋 완료. 4단계(합성 본실험) 진행 중.
 
 ## 0단계: 시작 전 점검 (2026-11-30)
 
@@ -131,6 +131,45 @@
 - 격자 셀(팔 19개): 약 30–100초(n_min=160, D=100, IR=50이 느림).
 - 설계 그대로(86셀 × 30반복)면 약 40 CPU시간, 8코어로 약 5시간이다. 설계 추정(약 2시간)의 2.5배이므로 파일럿에서 R과 범위를 조정한다.
 
+## 3단계: 파일럿과 사전 등록 (2026-11-30)
+
+수정·추가 파일
+
+- `experiments/dimension_study.py`, `results/v0.2/dimension_study/`: 차원 추정기 정확도 연구.
+- `experiments/configs/pilot.yaml`, `experiments/pilot_report.py`, `results/v0.2/pilot/`: 파일럿.
+- `experiments/check_test_weighting.py`, `results/v0.2/test_weighting/`: 가중 테스트 평가 검증.
+- `experiments/run_synthetic.py`, `experiments/common.py`, `src/ats_smote/bench/metrics.py`: 가중 테스트 표본, 설계별 반복 수, 분류기 없는(기하 지표만) 셀.
+- `experiments/run_real.py`, `experiments/configs/real.yaml`, `results/v0.2/real_datasets.csv`: 실데이터 실행기와 데이터셋 표(모델 학습 없음).
+- `experiments/run_cost.py`: 비용 측정 실행기.
+- `src/ats_smote/diagnose.py`: `diagnose()`.
+- `analysis/stats.py`, `analysis/synthetic.py`, `analysis/figures.py`: 대비·구간·판정·보정, 표, 그림.
+- `experiments/configs/main.yaml`, `docs/PREREGISTRATION.md`.
+- 테스트: `tests/test_analysis.py`, `tests/test_real_and_diagnose.py`, `tests/test_runner.py` 보강.
+
+실행한 명령과 결과
+
+| 명령 | 결과 |
+| --- | --- |
+| `python -m experiments.dimension_study` | 선정 셀 18개 평균 정확도: gap 0.469, mle 0.382, variance 0.353 → `gap` 선정 |
+| `python -m experiments.run_synthetic experiments/configs/pilot.yaml --jobs 8` | 12셀 × 10반복, 11,900행, 실패 0, 20.7분 |
+| `python -m experiments.pilot_report results/v0.2/pilot` | 아래 |
+| `python -m experiments.check_test_weighting` | 단일 팔 AP 평균 오차 +0.0007, P1 짝 차이 평균 오차 −0.0001, 짝 차이 SD 0.0060 → 0.0068 |
+| `python -m experiments.run_real experiments/configs/real.yaml --list` | 27개 데이터셋 표 |
+| `python -m pytest` | 269개 통과 |
+
+파일럿에서 본 것(분산·시간·실패만)
+
+- 대비별 짝 ΔAP의 표준편차: 셀에 따라 0.001–0.017. 대비별 최댓값은 P1 0.0099, P2 0.0147, P3 0.0121, P4 0.0125, P5 0.0092, P6 0.0096, P7 0.0169.
+- 설계 공식으로 필요한 R: 모든 셀·대비에서 22 이하.
+- (셀, 반복) 작업당 시간(작업자 8개 동시 실행 기준): 팔 48개 셀 87–99초, 팔 19개 셀 18초(n_min=10)–110초(n_min=160, D=100, IR=50).
+- 작업자 8개를 동시에 돌리면 코어당 속도가 단독 실행의 약 60%로 떨어진다.
+
+통과 조건 확인
+
+- R과 팔 수를 확정했다: 주 중심점 R=60, 나머지 R=30. 팔은 계열 중심점 4개 셀에서 48개, 그 밖의 셀에서 18개.
+- ROPE(±0.005), 기본 수용 규칙(A2), τ 규칙(`"auto"`)은 바꾸지 않았다.
+- `docs/PREREGISTRATION.md`를 본실험 전에 커밋했다(아래 「사전 등록 커밋」).
+
 ## 결정 기록
 
 | # | 결정 | 이유 |
@@ -155,6 +194,13 @@
 | D18 | 합성 실험에서도 표준화를 훈련 표본에 맞춘 뒤 샘플러를 적용. 참 분포 지표는 역변환한 좌표에서 계산 | 실데이터 프로토콜·실제 사용 방식과 같게 한다(v0.1과 같은 방식) |
 | D19 | 원자료는 `rows.csv.gz`로 저장. (셀, 반복) 단위 중간 파일은 `results/v0.2/_work/`에 두고 커밋하지 않음 | 약 24만 행 × 90열의 CSV는 저장소에 넣기에 크다 |
 | D20 | `class_weight` 팔은 kNN에서 돌리지 않음 | kNN에는 클래스 가중치가 없다 |
+| D21 | 기본 차원 추정기를 `gap`으로 변경. 첫 실행 뒤 `gap` 정의의 결함(특징 수 m ≤ max_dim이면 스펙트럼의 끝을 무한대 간격으로 보아 항상 m을 고름)을 고치고 같은 규칙으로 다시 실행 | 설계가 정확도로 고르라고 정했다. 선정 규칙은 실행 전에 모듈에 적어 두었다. 결함은 D=10인 선정 셀에 영향이 없어 수정 전후의 선정 점수가 같다(첫 실행 출력은 `dimension_study/first_run`에 보존). 중심 잡음 수준에서는 세 추정기 모두 정확도가 낮다는 점을 보고서에 적어야 한다 |
+| D22 | 합성 테스트 표본을 양성 2,000개 + 양성당 음성 5개로 뽑고 음성에 IR/5 가중치 | 예측이 분류기 시간의 절반 이상이었다. 가중 추정량은 편향이 없고 짝 차이의 SD가 14% 늘어난다(검증) |
+| D23 | 주 중심점(S1, S2) R=60, 나머지 R=30 | 파일럿 SD로 설계 공식의 필요 R ≤ 22(가중 뒤 ≤ 29). 주 가족은 보정 구간으로 ROPE 판정을 하므로 반폭 0.005 이하가 되도록 60 |
+| D24 | 팔 48개 전체는 계열 중심점 4개 셀(S1, S2, S3, S4)에서만, 나머지 스위프·격자 셀은 격자용 18개 | 설계 그대로는 약 15시간이다. 주 가족과 영역 지도, P1·P7은 그대로 유지된다 |
+| D25 | (ρ_obs×n_min)과 (σ⊥×곡률) 격자는 분류기 없이 기하 지표만 | H3(침범률)과 H2'(다양체 거리)의 측정치는 분류기가 필요 없다. 설계의 축소 순서 첫 항목 |
+| D26 | 실데이터: 크기(c = 훈련 행 × 특징)에 따라 5-fold × 4/2/1회, protein_homo 제외, 임계값 튜닝용 안쪽 CV 생략 | 크기로 추정한 계산량이 약 60 CPU시간이었다. 규칙은 크기만으로 정했고 실데이터 모델은 등록 전에 학습하지 않았다 |
+| D27 | 파일럿 요약은 표준편차·시간·실패만 계산 | 파일럿 성능으로 기본값을 고르지 않기 위해서다. 스모크 실행(2반복, 보정 전 δ)에서 팔별 AP 평균이 화면에 한 번 출력된 사실은 사전 등록 문서에 적었다 |
 
 ## 남은 위험
 

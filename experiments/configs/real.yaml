@@ -1,0 +1,13 @@
+# Real-data benchmark: the datasets of imblearn.datasets.fetch_datasets().
+# Evaluation effort depends on dataset size only (docs/PREREGISTRATION.md).
+name: real
+seed: 20261202
+n_splits: 5
+split_tiers:                     # training rows x features -> repeats of the 5-fold split
+  - {max_cost: 100000, n_repeats: 4}
+  - {max_cost: 1000000, n_repeats: 2}
+  - {max_cost: null, n_repeats: 1}
+exclude_train_rows_above: 50000  # protein_homo: not run, for compute cost
+fit_seconds_limit: 1800          # per resampling call and per classifier fit + prediction
+classifiers: [logistic, knn, rf, hgb]
+arms: real

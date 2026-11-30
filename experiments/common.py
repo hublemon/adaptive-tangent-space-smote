@@ -141,8 +141,13 @@ def sampler_columns(sampler):
     return columns
 
 
-def score_classifier(name, seed, weighted, X_train, y_train, X_test, y_test):
-    """Fit one classifier and score it on the untouched test distribution."""
+def score_classifier(name, seed, weighted, X_train, y_train, X_test, y_test, test_weight=None):
+    """Fit one classifier and score it on the untouched test distribution.
+
+    ``test_weight`` holds one weight per test row when the test sample was
+    drawn with fewer negatives than the population ratio; prevalence-dependent
+    metrics then use it so that they estimate the population value.
+    """
     model = make_classifier(name, seed, weighted)
     tick = perf_counter()
     with warnings.catch_warnings():
@@ -153,12 +158,12 @@ def score_classifier(name, seed, weighted, X_train, y_train, X_test, y_test):
     predicted = perf_counter()
     decision = (probability >= 0.5).astype(int)
     return dict(
-        ap=float(average_precision_score(y_test, probability)),
-        roc_auc=float(roc_auc_score(y_test, probability)),
-        recall_fpr01=recall_at_fpr(y_test, probability, 0.01),
-        recall_fpr05=recall_at_fpr(y_test, probability, 0.05),
-        brier=float(brier_score_loss(y_test, probability)),
-        ece=expected_calibration_error(y_test, probability),
+        ap=float(average_precision_score(y_test, probability, sample_weight=test_weight)),
+        roc_auc=float(roc_auc_score(y_test, probability, sample_weight=test_weight)),
+        recall_fpr01=recall_at_fpr(y_test, probability, 0.01, test_weight),
+        recall_fpr05=recall_at_fpr(y_test, probability, 0.05, test_weight),
+        brier=float(brier_score_loss(y_test, probability, sample_weight=test_weight)),
+        ece=expected_calibration_error(y_test, probability, sample_weight=test_weight),
         recall_default=float(recall_score(y_test, decision, zero_division=0)),
         fpr_default=float(np.mean(decision[y_test == 0] == 1)),
         balanced_accuracy_default=float(balanced_accuracy_score(y_test, decision)),

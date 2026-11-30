@@ -190,7 +190,8 @@ CONTRAST = ["G0A2", "G1A2", "G2A2", "G3A2", "G4A2", "G5A2", "G3A1", "G3A0", "G0A
 
 ARM_SETS = {
     "sweep": [*CORE, *SKIP, *SPREAD, *RATIO, *EXTERNAL],
-    "grid": [*CONTRAST, "none", "smote", "smote_enn", "geometric_smote", "simplicial_smote"],
+    # G0A0 is SMOTE in distribution, so imbalanced-learn's SMOTE is not repeated here.
+    "grid": [*CONTRAST, "none", "smote_enn", "geometric_smote", "simplicial_smote"],
     "contrast": CONTRAST,
     "real": [
         "G0A2",
@@ -198,7 +199,6 @@ ARM_SETS = {
         "G2A2",
         "G3A1",
         "G3A2",
-        "G0A0",
         *SPREAD,
         "none",
         "ros",

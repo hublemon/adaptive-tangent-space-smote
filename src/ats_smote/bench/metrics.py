@@ -127,22 +127,27 @@ def dimension_accuracy(local_dimensions, true_dimension):
     return float(np.mean(np.asarray(local_dimensions) == true_dimension))
 
 
-def recall_at_fpr(y_true, score, fpr):
+def recall_at_fpr(y_true, score, fpr, sample_weight=None):
     """Recall at a fixed false-positive rate, read from the ROC curve.
 
     The largest recall whose false-positive rate does not exceed ``fpr``.
     """
-    rates, recalls, _ = roc_curve(y_true, score)
+    rates, recalls, _ = roc_curve(y_true, score, sample_weight=sample_weight)
     return float(recalls[rates <= fpr].max())
 
 
-def expected_calibration_error(y_true, probability, bins=10):
+def expected_calibration_error(y_true, probability, bins=10, sample_weight=None):
     """Equal-width expected calibration error of positive-class probabilities."""
     y_true, probability = np.asarray(y_true, float), np.asarray(probability, float)
+    weight = np.ones(len(y_true)) if sample_weight is None else np.asarray(sample_weight, float)
     index = np.minimum((probability * bins).astype(int), bins - 1)
     total = 0.0
     for b in range(bins):
         inside = index == b
         if inside.any():
-            total += inside.mean() * abs(y_true[inside].mean() - probability[inside].mean())
+            mass = weight[inside].sum()
+            gap = np.average(y_true[inside], weights=weight[inside]) - np.average(
+                probability[inside], weights=weight[inside]
+            )
+            total += mass / weight.sum() * abs(gap)
     return float(total)

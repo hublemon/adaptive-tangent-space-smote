@@ -1,0 +1,75 @@
+# Main synthetic experiment (docs/PREREGISTRATION.md).
+#
+# Every replicate is an independent dataset. The test sample holds 2,000
+# positives and 5 negatives per positive; negatives are weighted to the cell's
+# imbalance ratio so that AP is the population value.
+name: main
+seed: 20261201
+replicates: 30
+test_positives: 2000
+test_negatives_per_positive: 5
+reference_minority: 1000
+bayes_positives: 5000
+classifiers: [knn, rf, hgb]
+extra_classifiers: {S1: [logistic]}
+centre: {r: 2, D: 10, n_min: 40, IR: 20, sigma: 0.05}
+designs:
+  # Primary family: P1-P7 at the S1 and S2 centres, every arm, more replicates.
+  - name: primary_centres
+    arms: sweep
+    replicates: 60
+    cells:
+      - {family: S1}
+      - {family: S2}
+  - name: family_centres
+    arms: sweep
+    cells:
+      - {family: S3}
+      - {family: S4}
+  # One variable at a time around the S1 centre.
+  - name: sweep_S1
+    arms: grid
+    families: [S1]
+    vary:
+      n_min: [10, 20, 40, 80, 160]
+      r: [1, 2, 3, 5]
+      D: ["r+1", 10, 30, 100]
+      sigma: [0, 0.02, 0.05, 0.1, 0.2]
+      IR: [10, 20, 50]
+  - name: sweep_patches
+    arms: grid
+    cells:
+      - {family: S3, n_patches: 4}
+  - name: sweep_curvature
+    arms: grid
+    families: [S2cap]
+    vary:
+      radius: [2.0, 1.0, 0.5]
+  - name: sweep_rho_obs
+    arms: grid
+    families: [S4]
+    vary:
+      rho_obs: [0, 0.1, 0.3, 1]
+  # Phase diagram of P1 (and P7): training minority size x intrinsic dimension.
+  - name: grid_nmin_r
+    arms: grid
+    families: [S1, S2]
+    grid:
+      n_min: [10, 20, 40, 80, 160]
+      r: [1, 2, 3, 5]
+  # Geometry only (no classifier): intrusion under a partly observed boundary.
+  - name: grid_rho_nmin
+    arms: grid
+    classifiers: []
+    families: [S4]
+    grid:
+      rho_obs: [0, 0.1, 0.3, 1]
+      n_min: [10, 20, 40, 80, 160]
+  # Geometry only (no classifier): distance to the manifold, noise x curvature.
+  - name: grid_sigma_curvature
+    arms: grid
+    classifiers: []
+    families: [S2cap]
+    grid:
+      sigma: [0, 0.02, 0.05, 0.1, 0.2]
+      radius: [2.0, 1.0, 0.5]

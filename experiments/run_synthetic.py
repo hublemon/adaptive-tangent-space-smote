@@ -5,8 +5,17 @@ Runs the synthetic benchmark described by a YAML file and writes one row per
 
 - Every replicate is an independent dataset: a fresh embedding rotation, a
   fresh training sample and a fresh test sample with ``test_positives``
-  minority rows at the cell's imbalance ratio. No data is reused across
-  replicates and nothing is cross-validated.
+  minority rows. No data is reused across replicates and nothing is
+  cross-validated.
+- The test sample represents the cell's imbalance ratio IR. With
+  ``test_negatives_per_positive: m`` it holds ``min(m, IR)`` negatives per
+  positive, each weighted ``IR / min(m, IR)``, and the prevalence-dependent
+  metrics (AP, Brier, ECE) are weighted accordingly; without the key it holds
+  IR negatives per positive and no weights are used.
+- A design may set its own ``replicates`` and ``classifiers``. A cell that
+  belongs to several designs takes the largest replicate count and the union
+  of arms and classifiers. With no classifier a cell is "sampler only": one
+  row per arm with the geometry metrics and no model.
 - Scaling is fitted on the training sample; samplers see scaled training rows
   only; the test sample keeps the true class distribution.
 - Each (cell, replicate) is one resumable task. Rows already stored are
@@ -47,6 +56,7 @@ from .common import (
 )
 
 CELL_KEYS = ("family", "r", "D", "n_min", "IR", "sigma", "delta", "radius", "n_patches", "rho_obs")
+SAMPLER_ONLY = "sampler_only"
 FAMILY_OPTIONS = {"S2cap": ("radius",), "S3": ("n_patches",), "S4": ("rho_obs",)}
 DEFAULT_OPTIONS = dict(radius=1.0, n_patches=2, rho_obs=1.0)
 
@@ -92,16 +102,21 @@ def expand_cells(config):
             if "vary" not in design and "grid" not in design:
                 overrides.append({"family": family})
         arms = [arm.name for arm in get_arms(design["arms"])]
+        classifiers = design.get("classifiers", config["classifiers"])
+        extra = config.get("extra_classifiers", {}) if classifiers else {}
         for entry in overrides:
             cell = _resolve(centre, entry.pop("family"), entry)
             key = cell_id(cell)
-            stored = cells.setdefault(key, dict(cell, id=key, arms=[], designs=[]))
+            stored = cells.setdefault(
+                key, dict(cell, id=key, arms=[], designs=[], classifiers=[], replicates=0)
+            )
             stored["arms"] += [a for a in arms if a not in stored["arms"]]
             stored["designs"].append(design["name"])
-    classifiers = config["classifiers"]
-    extra = config.get("extra_classifiers", {})
-    for cell in cells.values():
-        cell["classifiers"] = [*extra.get(cell["family"], []), *classifiers]
+            wanted = [*extra.get(cell["family"], []), *classifiers]
+            stored["classifiers"] += [c for c in wanted if c not in stored["classifiers"]]
+            stored["replicates"] = max(
+                stored["replicates"], int(design.get("replicates", config["replicates"]))
+            )
     return list(cells.values())
 
 
@@ -181,10 +196,8 @@ def run_task(cell, rep, config, work, constant):
     stored = read_rows(path)
     done = set(zip(stored["arm"], stored["classifier"])) if len(stored) else set()
     arms = get_arms(cell["arms"])
-    wanted = [
-        (arm, [c for c in cell["classifiers"] if not (arm.class_weight and c == "knn")])
-        for arm in arms
-    ]
+    models = cell["classifiers"] or [SAMPLER_ONLY]
+    wanted = [(arm, [c for c in models if not (arm.class_weight and c == "knn")]) for arm in arms]
     todo = [(arm, [c for c in names if (arm.name, c) not in done]) for arm, names in wanted]
     todo = [(arm, names) for arm, names in todo if names]
     if not todo:
@@ -197,7 +210,11 @@ def run_task(cell, rep, config, work, constant):
         n_min, n_maj = cell["n_min"], cell["n_min"] * cell["IR"]
         X_raw, y_train = dgp.sample(n_min, n_maj, rng)
         positives = int(config["test_positives"])
-        X_test_raw, y_test = dgp.sample(positives, positives * cell["IR"], rng, split="test")
+        per_positive = min(int(config.get("test_negatives_per_positive", cell["IR"])), cell["IR"])
+        X_test_raw, y_test = dgp.sample(positives, positives * per_positive, rng, split="test")
+        test_weight = None
+        if per_positive != cell["IR"]:
+            test_weight = np.where(y_test == 1, 1.0, cell["IR"] / per_positive)
         reference = dgp.sample_minority(int(config["reference_minority"]), rng)
         scaler = StandardScaler().fit(X_raw)
         X_train, X_test = scaler.transform(X_raw), scaler.transform(X_test_raw)
@@ -211,6 +228,7 @@ def run_task(cell, rep, config, work, constant):
             n_train=len(y_train),
             n_train_minority=n_min,
             n_test=len(y_test),
+            test_negative_weight=cell["IR"] / per_positive,
             intrusion_train=bench.intrusion_rate(dgp, minority_raw),
             manifold_distance_train=bench.manifold_distance(dgp, minority_raw)[0],
             **constant,
@@ -243,11 +261,18 @@ def run_task(cell, rep, config, work, constant):
                 row.update(status="failed", error=f"sampler: {type(error).__name__}: {error}"[:300])
             for name in classifiers:
                 record = dict(row, classifier=name)
-                if row["status"] == "ok":
+                if row["status"] == "ok" and name != SAMPLER_ONLY:
                     try:
                         record.update(
                             score_classifier(
-                                name, arm_seed, arm.class_weight, X_fit, y_fit, X_test, y_test
+                                name,
+                                arm_seed,
+                                arm.class_weight,
+                                X_fit,
+                                y_fit,
+                                X_test,
+                                y_test,
+                                test_weight,
                             )
                         )
                     except Exception as error:  # noqa: BLE001
@@ -277,10 +302,15 @@ def merge(config, cells, work, output):
     for cell in cells:
         for path in sorted((work / "rows" / cell["id"]).glob("rep_*.csv")):
             frame = read_rows(path)
-            frames.append(frame[frame["rep"] < config["replicates"]])
+            frames.append(frame[frame["rep"] < cell["replicates"]])
     rows = pd.concat(frames, ignore_index=True)
-    wanted = {(cell["id"], arm) for cell in cells for arm in cell["arms"]}
-    rows = rows[[key in wanted for key in zip(rows["cell"], rows["arm"])]]
+    wanted = {
+        (cell["id"], arm, model)
+        for cell in cells
+        for arm in cell["arms"]
+        for model in (cell["classifiers"] or [SAMPLER_ONLY])
+    }
+    rows = rows[[key in wanted for key in zip(rows["cell"], rows["arm"], rows["classifier"])]]
     bayes = {
         cell["id"]: json.loads((work / "bayes" / f"{cell['id']}.json").read_text())["bayes_ap"]
         for cell in cells
@@ -296,6 +326,7 @@ def merge(config, cells, work, output):
                 **{key: cell[key] for key in CELL_KEYS if key != "delta"},
                 bayes_ap=bayes[cell["id"]],
                 designs=";".join(cell["designs"]),
+                replicates=cell["replicates"],
                 arms=len(cell["arms"]),
                 classifiers=";".join(cell["classifiers"]),
             )
@@ -319,10 +350,11 @@ def main(argv=None):
     output = args.output or ROOT / "results" / "v0.2" / config["name"]
     cells = expand_cells(config)
     constant = provenance()
-    tasks = [(cell, rep) for rep in range(config["replicates"]) for cell in cells]
+    most = max(cell["replicates"] for cell in cells)
+    tasks = [(cell, rep) for rep in range(most) for cell in cells if rep < cell["replicates"]]
     print(
-        f"{config['name']}: {len(cells)} cells x {config['replicates']} replicates = "
-        f"{len(tasks)} tasks; commit {constant['git_commit'][:8]}"
+        f"{config['name']}: {len(cells)} cells, {len(tasks)} tasks; "
+        f"commit {constant['git_commit'][:8]}"
         f"{' (uncommitted changes)' if constant['git_dirty'] else ''}; "
         f"preregistration {constant['preregistration_sha256'][:12] or 'absent'}",
         flush=True,
