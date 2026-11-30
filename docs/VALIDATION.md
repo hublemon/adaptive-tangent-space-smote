@@ -74,8 +74,15 @@ run on the 0.2.0 code, because nothing has been pushed.
 - Order of commitments: the preregistration was committed before the main
   run and the usage rule before the real-data run. Hashes and file checksums
   are in `docs/PROGRESS.md`.
-- `python -m analysis.report all` and `python -m analysis.tables_md` rebuild
-  every table and figure in `results/v0.2` from the committed rows.
+- `python -m analysis.report all` and `python -m analysis.tables_md` were
+  rerun on the committed rows. Every table and figure came out byte-identical
+  except the Bayesian signed-rank probabilities in `real_cross_dataset.csv`,
+  `real_cross_dataset_by_classifier.csv` and the matching column of
+  `TABLES.md`. Those are Monte Carlo estimates (50,000 draws); the seed in the
+  registered `analysis/stats.py` does not reach baycomp's sampler, so they
+  move by about 0.001 between runs (P1: 0.9993 and 0.9991 inside the ROPE).
+  The registered module was left unchanged, and the committed files are the
+  ones from the original analysis run. No verdict uses these probabilities.
 
 The findings are in `results/v0.2/REPORT.md`. The registered hypotheses were
 not supported; no superiority over SMOTE is claimed.

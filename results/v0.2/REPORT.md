@@ -337,6 +337,8 @@ python -m analysis.report all        # 원자료 → results/v0.2/tables, figure
 python -m analysis.tables_md         # → results/v0.2/TABLES.md
 ```
 
+이 두 명령을 커밋된 원자료로 다시 돌리면 표와 그림이 바이트 단위로 같게 나온다. 예외는 베이즈 부호순위 검정의 세 확률이다(`real_cross_dataset.csv`, `real_cross_dataset_by_classifier.csv`와 `TABLES.md`의 해당 열). 50,000회 표집으로 구하는 값인데, 사전 등록한 분석 코드의 시드가 `baycomp`의 표집기에 전달되지 않아 실행마다 0.001 안팎으로 달라진다(예: P1의 ROPE 확률 0.9993과 0.9991). 등록한 코드를 고치지 않고 그대로 두었다. 판정에는 쓰지 않는 보조 통계다.
+
 원자료부터 다시 만들려면 `experiments/README.md`의 순서를 따른다. 합성 본실험은 8코어에서 약 2시간 20분, 실데이터는 약 66분이 걸렸다. 환경은 `requirements-reproduce.txt`와 `results/v0.2/environment.json`에 있다.
 
 | 산출물 | 위치 |
