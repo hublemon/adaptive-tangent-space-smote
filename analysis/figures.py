@@ -435,9 +435,24 @@ def critical_difference(ranks, critical_difference, path, title, highlight=()):
 
 
 def labelled_scatter(
-    table, path, title, x, y, label, x_label, y_label, highlight=(), logx=True, frontier=True
+    table,
+    path,
+    title,
+    x,
+    y,
+    label,
+    x_label,
+    y_label,
+    highlight=(),
+    logx=True,
+    frontier=True,
+    annotate=None,
+    note=None,
 ):
-    """Scatter with every point named; highlighted points are blue, the rest grey."""
+    """Scatter of named points; highlighted points are blue, the rest grey.
+
+    ``annotate`` limits the text labels to the given names (default: all).
+    """
     style()
     fig, ax = plt.subplots(figsize=(7.0, 4.4))
     emphasised = table[label].isin(highlight)
@@ -470,6 +485,8 @@ def labelled_scatter(
             label="best AP at or below this cost",
         )
     for row in table.itertuples():
+        if annotate is not None and getattr(row, label) not in annotate:
+            continue
         ax.annotate(
             getattr(row, label),
             (getattr(row, x), getattr(row, y)),
@@ -483,7 +500,7 @@ def labelled_scatter(
     ax.set_xlabel(x_label)
     ax.set_ylabel(y_label)
     handles, names = ax.get_legend_handles_labels()
-    return _finish(fig, path, title, handles, names)
+    return _finish(fig, path, title, handles, names, note)
 
 
 def dot_intervals(

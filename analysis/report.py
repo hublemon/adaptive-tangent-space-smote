@@ -109,11 +109,14 @@ def build_synthetic(base=BASE):
     secondary = []
     at_centres = modelled[modelled["cell"].isin(centre_ids)]
     for metric in ("roc_auc", "recall_fpr01", "recall_fpr05", "brier", "ece", "recall_default"):
+        if metric not in at_centres.columns:
+            continue
         table = synthetic.differences(at_centres, metric=metric)[["P1", "A2_vs_A0", "vs_none"]]
         part = synthetic.summarize(table, level=0.95).drop(columns="verdict")
         secondary.append(part.assign(metric=metric))
-    secondary = pd.concat(secondary).merge(cells[["cell", "family"]], on="cell")
-    out["secondary"] = write(secondary, "centre_secondary_metrics", tables)
+    if secondary:
+        secondary = pd.concat(secondary).merge(cells[["cell", "family"]], on="cell")
+        out["secondary"] = write(secondary, "centre_secondary_metrics", tables)
 
     curve, points = synthetic.spread_tables(modelled, cells, list(centre_ids))
     if len(curve):

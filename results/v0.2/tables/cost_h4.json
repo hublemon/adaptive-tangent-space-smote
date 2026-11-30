@@ -1,0 +1,171 @@
+{
+  "limit_seconds": 600.0,
+  "ratios": {
+    "S1": {
+      "n=1000": {
+        "v02_over_smote": {
+          "value": 15.07291646369303,
+          "note": ""
+        },
+        "v01_over_v02": {
+          "value": 27.476924710119036,
+          "note": ""
+        },
+        "segments_over_smote": {
+          "value": 7.5165422333300205,
+          "note": ""
+        }
+      },
+      "n=10000": {
+        "v02_over_smote": {
+          "value": 34.2117507288811,
+          "note": ""
+        },
+        "v01_over_v02": {
+          "value": 28.15089236004154,
+          "note": ""
+        },
+        "segments_over_smote": {
+          "value": 24.026631329657523,
+          "note": ""
+        }
+      },
+      "n=100000": {
+        "v02_over_smote": {
+          "value": 124.15097088259931,
+          "note": ""
+        },
+        "v01_over_v02": {
+          "value": 11.078453111423858,
+          "note": ""
+        },
+        "segments_over_smote": {
+          "value": 103.62823225860689,
+          "note": ""
+        }
+      },
+      "n=1000000": {
+        "v02_over_smote": {
+          "value": 111.3545625185445,
+          "note": "lower bound: G3A2 timeout at 600 s"
+        },
+        "v01_over_v02": {
+          "value": null,
+          "note": "not measured"
+        },
+        "segments_over_smote": {
+          "value": null,
+          "note": "not measured"
+        }
+      }
+    },
+    "blobs": {
+      "n=1000": {
+        "v02_over_smote": {
+          "value": 17.385815783553618,
+          "note": ""
+        },
+        "v01_over_v02": {
+          "value": 37.567496405793015,
+          "note": ""
+        },
+        "segments_over_smote": {
+          "value": 7.396452360091107,
+          "note": ""
+        }
+      },
+      "n=10000": {
+        "v02_over_smote": {
+          "value": 35.03199994003761,
+          "note": ""
+        },
+        "v01_over_v02": {
+          "value": 51.303679587688826,
+          "note": ""
+        },
+        "segments_over_smote": {
+          "value": 25.670497636450982,
+          "note": ""
+        }
+      },
+      "n=100000": {
+        "v02_over_smote": {
+          "value": 133.60595986037345,
+          "note": ""
+        },
+        "v01_over_v02": {
+          "value": 30.21391408532625,
+          "note": ""
+        },
+        "segments_over_smote": {
+          "value": 119.44731907244537,
+          "note": ""
+        }
+      },
+      "n=1000000": {
+        "v02_over_smote": {
+          "value": null,
+          "note": "not measured"
+        },
+        "v01_over_v02": {
+          "value": null,
+          "note": "not measured"
+        },
+        "segments_over_smote": {
+          "value": null,
+          "note": "not measured"
+        }
+      }
+    }
+  },
+  "slopes": {
+    "S1": {
+      "G0A2": 1.547657600941538,
+      "G3A0": 1.157823922869539,
+      "G3A2": 1.4358040209950635,
+      "G3A2_brute": 1.4337065137612042,
+      "G3A2_kd_tree": 1.4869118366830874,
+      "ats_v01": 1.238559521095127,
+      "borderline_smote": 1.4698917106800375,
+      "geometric_smote": 1.06059071289577,
+      "loras": 1.1849167423447209,
+      "simplicial_smote": 1.0584405788043232,
+      "smote": 1.2735081702420772,
+      "smote_enn": 1.9304387597441817,
+      "common_range": {
+        "sizes": [
+          1000,
+          10000,
+          100000
+        ],
+        "G3A2": 1.4358040209950635,
+        "smote": 0.977927607028821,
+        "difference": 0.45787641396624257
+      }
+    },
+    "blobs": {
+      "G0A2": 1.5803988929245096,
+      "G3A0": 0.9474872810520962,
+      "G3A2": 1.4191378006692177,
+      "G3A2_brute": 1.4234598828457958,
+      "G3A2_kd_tree": 1.6554167948842626,
+      "ats_v01": 1.3718351688732655,
+      "borderline_smote": 1.4697989591699143,
+      "geometric_smote": 1.0696401464755014,
+      "loras": 1.173720787624812,
+      "simplicial_smote": 1.0122724320796002,
+      "smote": 0.9763224217452868,
+      "smote_enn": 1.920932704420779,
+      "common_range": {
+        "sizes": [
+          1000,
+          10000,
+          100000
+        ],
+        "G3A2": 1.4191378006692177,
+        "smote": 0.9763224217452867,
+        "difference": 0.44281537892393097
+      }
+    }
+  }
+}

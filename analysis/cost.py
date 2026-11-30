@@ -51,6 +51,28 @@ def ratio(summary, data, n, numerator, denominator):
     return dict(value=float(top["seconds"] / bottom["seconds"]), note="")
 
 
+def common_range_slopes(summary, data, first="G3A2", second="smote"):
+    """Log-log slopes of two methods over the sizes both completed, and their difference."""
+    part = summary[
+        (summary["data"] == data) & (summary["axis"] == "n") & (summary["status"] == "ok")
+    ]
+    wide = part.pivot_table(index="n", columns="method", values="seconds", aggfunc="first")
+    if first not in wide.columns or second not in wide.columns:
+        return None
+    both = wide[[first, second]].dropna()
+    if len(both) < 2:
+        return None
+    fit = {
+        name: float(np.polyfit(np.log(both.index.to_numpy(float)), np.log(both[name]), 1)[0])
+        for name in (first, second)
+    }
+    return dict(
+        sizes=[int(n) for n in both.index],
+        **fit,
+        difference=fit[first] - fit[second],
+    )
+
+
 def build(base):
     directory = base / "cost"
     summary = pd.read_csv(directory / "summary.csv")
@@ -78,10 +100,8 @@ def build(base):
         result["slopes"][data] = {
             method: float(value) for method, value in part.items() if np.isfinite(value)
         }
-        if "G3A2" in part.index and "smote" in part.index:
-            result["slopes"][data]["difference_v02_minus_smote"] = float(
-                part["G3A2"] - part["smote"]
-            )
+        # Slopes are only comparable over sizes that both methods completed.
+        result["slopes"][data]["common_range"] = common_range_slopes(summary, data)
     (tables / "cost_h4.json").write_text(json.dumps(result, indent=2) + "\n")
 
     ok = summary[summary["status"] == "ok"]
@@ -150,6 +170,12 @@ def build(base):
                 x_label="fit_resample seconds (840 training rows, log scale)",
                 y_label="AP (mean of kNN, RF, HGB)",
                 highlight=[arm for arm in centre["arm"] if arm.startswith("G")],
+                annotate={"G0A0", "G3A0", "G0A2", "G3A2"}
+                | {arm for arm in centre["arm"] if not arm.startswith("G")},
+                note=(
+                    "All 24 G x A arms are drawn; four are named. "
+                    "G0A0 is SMOTE in distribution, G3A2 the default."
+                ),
             )
     print(json.dumps(result, indent=2))
     return result

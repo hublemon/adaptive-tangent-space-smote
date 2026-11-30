@@ -80,6 +80,7 @@ def fabricate_synthetic(directory, replicates=16, seed=0):
                     row = dict(shared, classifier=model)
                     if model != "sampler_only":
                         row["ap"] = base + effect + rng.normal(0, 0.002)
+                        row["roc_auc"] = 0.8 + effect
                     records.append(row)
     main = directory / "main"
     main.mkdir(parents=True)
@@ -153,6 +154,14 @@ def test_geometry_tables_and_figures_are_written(synthetic_report):
         "path_composition",
     ):
         assert (base / "figures" / f"{name}.png").stat().st_size > 5000
+    secondary = out["secondary"]
+    assert set(secondary["metric"]) == {"roc_auc"} and set(secondary["contrast"]) == {
+        "P1",
+        "A2_vs_A0",
+        "vs_none",
+    }
+    centre = secondary[(secondary["family"] == "S1") & (secondary["contrast"] == "P1")].iloc[0]
+    assert abs(centre["mean"] - 0.03) < 1e-9
     for name in ("primary_family", "grid_nmin_r", "arms_at_centres", "failures_synthetic"):
         assert (base / "tables" / f"{name}.csv").exists()
 
@@ -310,7 +319,11 @@ def test_cost_report_ratios_bounds_and_slopes(tmp_path, capsys):
         and "lower bound" in at["v01_over_v02"]["note"]
     )
     assert result["ratios"]["S1"]["n=10000"]["v01_over_v02"]["value"] == pytest.approx(100)
-    assert result["slopes"]["S1"]["difference_v02_minus_smote"] == pytest.approx(0)
+    common = result["slopes"]["S1"]["common_range"]
+    assert common["sizes"] == [1000, 10000, 100000]
+    assert common["G3A2"] == pytest.approx(1.0) and common["difference"] == pytest.approx(0)
+    assert cost.common_range_slopes(summary, "S1", "G3A2", "ats_v01")["sizes"] == [1000, 10000]
+    assert cost.common_range_slopes(summary, "blobs") is None
     assert json.loads((tmp_path / "tables" / "cost_h4.json").read_text())["limit_seconds"] == 600
     assert (tmp_path / "figures" / "cost_scaling.png").stat().st_size > 5000
     assert (tmp_path / "figures" / "cost_dimension.png").stat().st_size > 5000
