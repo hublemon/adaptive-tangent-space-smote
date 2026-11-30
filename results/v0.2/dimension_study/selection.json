@@ -1,0 +1,10 @@
+{
+  "rule": "highest mean accuracy over the 18 selection cells; 'variance' kept if within 0.01 of the best",
+  "replicates": 30,
+  "score": {
+    "gap": 0.46854166666666663,
+    "mle": 0.38203703703703706,
+    "variance": 0.3530902777777778
+  },
+  "chosen": "gap"
+}

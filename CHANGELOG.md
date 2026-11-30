@@ -33,7 +33,7 @@ changed, so **the same `random_state` does not reproduce 0.1.0 output**. The
 
 | 0.1.0 | 0.2.0 |
 | --- | --- |
-| `adapt_dimension=True` | `dim_estimator="variance"` (default) |
+| `adapt_dimension=True` | `dim_estimator="variance"` |
 | `adapt_dimension=False` | `dim_estimator="fixed"` |
 | `check_boundary=True` | `acceptance=("contract", "majority")` |
 | `check_boundary=False` | `acceptance="none"` |
@@ -47,7 +47,9 @@ arguments: `k_dim`, `dim_estimator` (`"variance"`, `"gap"`, `"mle"`,
 `support_ratio`, `clique_ratio`, `spread`, `segment_fallback`,
 `fallback="skip"`, `store_metadata`, `batch_size`, `n_jobs`.
 
-The default acceptance is now `("contract", "majority", "support")`.
+The default acceptance is now `("contract", "majority", "support")` and the
+default dimension estimator is `"gap"`, chosen by accuracy on data of known
+intrinsic dimension (`results/v0.2/dimension_study`).
 
 ### Diagnostics
 

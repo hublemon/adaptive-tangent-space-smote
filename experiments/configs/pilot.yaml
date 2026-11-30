@@ -1,0 +1,31 @@
+# Pilot: centre cells and a few extreme cells, 10 replicates.
+# Read only for the variance of paired AP differences, run time and failures.
+# Its seed differs from the main experiment's, so no pilot dataset is reused.
+name: pilot
+seed: 2026113001
+replicates: 10
+test_positives: 2000
+reference_minority: 1000
+bayes_positives: 5000
+classifiers: [knn, rf, hgb]
+extra_classifiers: {S1: [logistic]}
+centre: {r: 2, D: 10, n_min: 40, IR: 20, sigma: 0.05}
+designs:
+  - name: centres
+    arms: sweep
+    cells:
+      - {family: S1}
+      - {family: S2}
+      - {family: S3}
+      - {family: S4, rho_obs: 0.3}
+  - name: extremes
+    arms: grid
+    cells:
+      - {family: S1, n_min: 10}
+      - {family: S1, n_min: 160}
+      - {family: S1, r: 5}
+      - {family: S1, D: 100}
+      - {family: S1, sigma: 0.2}
+      - {family: S1, IR: 50}
+      - {family: S2, n_min: 160}
+      - {family: S2cap, radius: 0.5}

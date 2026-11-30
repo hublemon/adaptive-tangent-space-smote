@@ -36,10 +36,16 @@ def test_line_plane_and_uncertainty():
     # Two neighbours cannot support a two-dimensional estimate.
     found, reason = dimensions(plane[:3], 2, "variance", threshold=1)
     assert_array_equal(found, 1)
-    triangle = np.array([[0.0, 0], [1, 0], [0, 1]])
+    triangle = np.array([[0.0, 0, 0], [1, 0, 0], [0, 1, 0]])
     found, reason = dimensions(triangle, 2, "gap")
     assert_array_equal(found, 1)
     assert set(reason) == {"uncertain"}
+    # The end of the spectrum is not a gap: m features give at most m - 1.
+    rng = np.random.default_rng(0)
+    for features in (1, 2, 3):
+        found, reason = dimensions(rng.normal(size=(60, features)), 8, "gap")
+        assert found.max() <= max(1, features - 1)
+        assert set(reason) == {"selected"}
 
 
 def test_duplicates_and_zero_rank():
@@ -106,6 +112,7 @@ def test_dimension_rules_on_explicit_spectra():
     rank = np.array([4, 4, 3])
     assert_array_equal(gap_dimension(variance, rank, 3), [2, 1, 3])
     assert_array_equal(gap_dimension(variance, rank, 2), [2, 1, 2])
+    assert_array_equal(gap_dimension(variance[:, :3], np.array([3, 3, 3]), 3), [2, 1, 2])
     assert_array_equal(variance_dimension(variance, rank, 3, 0.9), [2, 3, 3])
     assert_array_equal(variance_dimension(variance, rank, 2, 0.9), [2, 2, 2])
     assert_array_equal(variance_dimension(variance, rank, 3, 0.5), [1, 1, 2])

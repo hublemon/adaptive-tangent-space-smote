@@ -119,8 +119,11 @@ def variance_dimension(variance, rank, max_dim, threshold):
 def gap_dimension(variance, rank, max_dim):
     """Dimension before the largest ratio between consecutive eigenvalues.
 
-    Only dimensions up to ``min(max_dim, rank)`` compete. A neighbourhood whose
-    rank does not exceed ``max_dim`` therefore returns its rank.
+    Dimension j competes when j <= min(max_dim, rank) and a (j + 1)-th
+    eigenvalue exists. An exactly rank-deficient neighbourhood (a numerically
+    zero next eigenvalue) therefore returns its rank, but the end of the
+    spectrum is not a gap: in an ambient space of m features the estimate is
+    at most m - 1, and at least one.
     """
     n, width = variance.shape
     padded = np.zeros((n, max_dim + 1))
@@ -129,7 +132,8 @@ def gap_dimension(variance, rank, max_dim):
     upper, lower = padded[:, :-1], padded[:, 1:]
     with np.errstate(divide="ignore", invalid="ignore"):
         ratio = np.where(lower > tolerance, upper / np.where(lower > 0, lower, 1.0), np.inf)
-    allowed = np.arange(1, max_dim + 1)[None, :] <= np.minimum(rank, max_dim)[:, None]
+    candidate = np.arange(1, max_dim + 1)[None, :]
+    allowed = (candidate <= np.minimum(rank, max_dim)[:, None]) & (candidate < width)
     ratio = np.where(allowed, ratio, -np.inf)
     return np.clip(np.argmax(ratio, axis=1) + 1, 1, max_dim)
 

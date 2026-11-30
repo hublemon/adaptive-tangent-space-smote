@@ -18,7 +18,7 @@ CONFIGURATIONS = {
     "v01_rules": {"acceptance": ("contract", "majority")},
     "clique": {"clique_ratio": 2.0},
     "fixed_plane": {"projection": "ambient", "dim_estimator": "fixed", "max_dim": 2},
-    "gap": {"dim_estimator": "gap"},
+    "variance": {"dim_estimator": "variance"},
     "mle": {"dim_estimator": "mle"},
     "half_spread": {"spread": 0.5, "acceptance": "none", "max_dim": 1},
 }

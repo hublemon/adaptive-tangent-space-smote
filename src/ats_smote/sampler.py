@@ -88,12 +88,15 @@ class AdaptiveTangentSpaceSMOTE(BaseEstimator):
     max_dim : int, default=3
         Largest local dimension. One generates segments only; ``projection``
         and ``dim_estimator`` are then ignored.
-    dim_estimator : {'variance', 'gap', 'mle', 'fixed'}, default='variance'
+    dim_estimator : {'gap', 'variance', 'mle', 'fixed'}, default='gap'
+        ``'gap'``: dimension before the largest ratio of consecutive local
+        eigenvalues; at most one less than the number of features.
         ``'variance'``: smallest dimension reaching ``variance_threshold`` of
         the weighted local variance, reset to one when the estimate is
-        unstable. ``'gap'``: dimension before the largest eigenvalue ratio.
-        ``'mle'``: neighbourhood-averaged Levina-Bickel estimate.
-        ``'fixed'``: ``min(max_dim, rank of the neighbourhood)``.
+        unstable (the 0.1 rule). ``'mle'``: neighbourhood-averaged
+        Levina-Bickel estimate. ``'fixed'``: ``min(max_dim, rank of the
+        neighbourhood)``. The default was chosen by accuracy on data of known
+        intrinsic dimension (``results/v0.2/dimension_study``).
     variance_threshold : float in (0, 1], default=0.9
         Used by ``dim_estimator='variance'`` only.
     projection : {'tangent', 'ambient'}, default='tangent'
@@ -170,7 +173,7 @@ class AdaptiveTangentSpaceSMOTE(BaseEstimator):
         k_neighbors=5,
         k_dim=None,
         max_dim=3,
-        dim_estimator="variance",
+        dim_estimator="gap",
         variance_threshold=0.9,
         projection="tangent",
         acceptance=("contract", "majority", "support"),
