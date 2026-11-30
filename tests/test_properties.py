@@ -289,7 +289,7 @@ def test_hooks_let_experiments_replace_dimensions_and_axes():
     class RandomAxes(ATS):
         _full_axes = True
 
-        def _select_basis(self, axes, dimensions, rng):
+        def _select_basis(self, axes, dimensions, rank, rng):
             mixing = np.linalg.qr(rng.normal(size=(len(axes), axes.shape[1], axes.shape[1])))[0]
             return np.einsum("nij,njd->nid", mixing, axes)
 

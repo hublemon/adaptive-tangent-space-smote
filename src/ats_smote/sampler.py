@@ -303,8 +303,13 @@ class AdaptiveTangentSpaceSMOTE(BaseEstimator):
         """Research hook: return the dimension to use for each anchor."""
         return dimensions
 
-    def _select_basis(self, axes, dimensions, rng):
-        """Research hook: return (n, >= max(dimensions), d) orthonormal axes."""
+    def _select_basis(self, axes, dimensions, rank, rng):
+        """Research hook: return (n, >= max(dimensions), d) orthonormal axes.
+
+        ``axes`` holds each neighbourhood's leading principal axes, or all of
+        them when the class sets ``_full_axes``; only the first ``rank[i]``
+        rows of ``axes[i]`` span the neighbourhood.
+        """
         return axes
 
     # --------------------------------------------------------------- geometry
@@ -356,7 +361,9 @@ class AdaptiveTangentSpaceSMOTE(BaseEstimator):
             limit = np.clip(np.minimum(pca.rank, min(self.max_dim, k_sample)), 1, None)
             dimension = np.clip(dimension, 1, limit).astype(np.intp)
             if self.projection == "tangent" and dimension.max() >= 2:
-                axes = np.asarray(self._select_basis(pca.axes, dimension, hook_rng), dtype=float)
+                axes = np.asarray(
+                    self._select_basis(pca.axes, dimension, pca.rank, hook_rng), dtype=float
+                )
                 basis = axes[:, : dimension.max()].copy()
                 basis[np.arange(basis.shape[1])[None, :] >= dimension[:, None]] = 0.0
         timing["svd"] = perf_counter() - tick

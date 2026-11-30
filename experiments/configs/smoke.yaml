@@ -1,0 +1,14 @@
+# One small cell run end to end. Used by the experiment smoke test.
+name: smoke
+seed: 1
+replicates: 2
+test_positives: 200
+reference_minority: 200
+bayes_positives: 500
+classifiers: [knn, hgb]
+extra_classifiers: {S1: [logistic]}
+centre: {r: 2, D: 6, n_min: 30, IR: 10, sigma: 0.05}
+designs:
+  - name: smoke
+    arms: smoke
+    families: [S1, S4]

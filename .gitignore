@@ -11,3 +11,6 @@ dist/
 .env
 .DS_Store
 results/smoke/
+
+# resumable per-task row stores of the v0.2 runners
+results/v0.2/_work/

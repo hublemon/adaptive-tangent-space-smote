@@ -1,7 +1,10 @@
 include LICENSE README.md CHANGELOG.md CITATION.cff requirements-reproduce.txt
 recursive-include docs *.md *.yml
 recursive-include examples *.py
-recursive-include experiments *.py *.md
+recursive-include experiments *.py *.md *.yaml
+recursive-include baselines *.py *.md
+recursive-include analysis *.py
 recursive-include tests *.py
-recursive-include results *.csv *.json *.md *.png
+recursive-include results *.csv *.csv.gz *.json *.md *.png
 prune results/smoke
+prune results/v0.2/_work
