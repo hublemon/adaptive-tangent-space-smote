@@ -4,11 +4,15 @@ Time and memory of ``fit_resample`` by method and problem size.
 
 - Each (method, size) runs in a fresh process: the data are generated, the
   resident set size is noted, one warm-up call is discarded and the following
-  calls are timed. The summary uses the median.
+  calls are timed (five, or three from 100,000 rows). The summary uses the
+  median. When the warm-up call alone takes more than ``SLOW_CALL`` seconds,
+  only one further call is timed; the ``calls`` column records how many were.
 - The process is single threaded (``OMP_NUM_THREADS=1`` and friends).
-- Memory is the growth of the peak resident set size over its value after the
-  data were loaded. ``tracemalloc`` peaks come from a separate process, because
-  tracing slows the run.
+- Memory is the peak resident set size during the calls minus the resident set
+  size after the data were loaded and the sampler's modules imported (the
+  kernel's peak counter is reset at that point). It includes the returned
+  array, whose size is reported as ``output_mb``. ``tracemalloc`` peaks come
+  from a separate process, because tracing slows the run.
 - A call that exceeds the time limit is recorded as ``timeout``; larger sizes
   of that method are then skipped and recorded as ``skipped``.
 - Data: benchmark family S1 (a two-dimensional patch in ``d`` features with
@@ -50,6 +54,7 @@ METHODS = {
 SIZES = (1_000, 10_000, 100_000, 1_000_000)
 DIMENSIONS = (2, 8, 32, 128)
 ENV = {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+SLOW_CALL = 60.0
 
 
 def make_data(kind, n, d, seed=0, imbalance=20):
@@ -86,26 +91,59 @@ def build(method, seed):
     return sampler
 
 
+def _status_kb(field):
+    """A memory field of /proc/self/status in kB (Linux), or None."""
+    try:
+        with open("/proc/self/status") as handle:
+            for line in handle:
+                if line.startswith(field + ":"):
+                    return int(line.split()[1])
+    except OSError:
+        pass
+    return None
+
+
+def _reset_peak():
+    """Reset the kernel's peak resident set size to the current value (Linux)."""
+    try:
+        with open("/proc/self/clear_refs", "w") as handle:
+            handle.write("5")
+        return True
+    except OSError:
+        return False
+
+
 def child(args):
     """Runs inside the measured process; prints one JSON line per call."""
     from sklearn.preprocessing import StandardScaler
 
     X, y = make_data(args.data, args.n, args.d)
     X = StandardScaler().fit_transform(X)
-    baseline = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    build(args.method, 0)  # import the sampler's modules before the memory baseline
+    # Peak memory is measured from here: data generation is not part of the sampler.
+    reset = _reset_peak()
+    baseline = _status_kb("VmRSS") if reset else None
+    if baseline is None:
+        baseline = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     if args.tracemalloc:
         tracemalloc.start()
-    for call in range(args.repeats + 1):
+    calls = args.repeats + 1
+    call = 0
+    while call < calls:
         sampler = build(args.method, call)
         tick = perf_counter()
         resampled, _ = sampler.fit_resample(X, y)
         seconds = perf_counter() - tick
+        peak = _status_kb("VmHWM") if reset else None
+        if peak is None:
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         record = dict(
             call=call,
             warmup=call == 0,
             seconds=seconds,
             generated=len(resampled) - len(X),
-            rss_growth_mb=(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - baseline) / 1024,
+            rss_growth_mb=max(0, peak - baseline) / 1024,
+            output_mb=resampled.nbytes / 2**20,
             data_mb=X.nbytes / 2**20,
         )
         diagnostics = getattr(sampler, "diagnostics_", None)
@@ -118,6 +156,9 @@ def child(args):
             record["tracemalloc_peak_mb"] = tracemalloc.get_traced_memory()[1] / 2**20
         print(json.dumps(record), flush=True)
         del resampled
+        if call == 0 and seconds > SLOW_CALL:
+            calls = 2
+        call += 1
 
 
 def measure(method, data, n, d, repeats, limit, trace=False):
@@ -251,6 +292,8 @@ def summarize(runs, output):
         seconds_max=("seconds", "max"),
         calls=("seconds", "size"),
         rss_growth_mb=("rss_growth_mb", "max"),
+        output_mb=("output_mb", "first"),
+        data_mb=("data_mb", "first"),
         generated=("generated", "first"),
         **{c: (c, "median") for c in [*columns, *extra]},
     )

@@ -253,3 +253,29 @@ def test_weighted_average_precision_estimates_the_population_value():
         )
         < 0.01
     )
+
+
+def test_cost_runner_measures_in_child_processes(tmp_path):
+    from experiments import run_cost
+
+    X, y = run_cost.make_data("blobs", 420, 4)
+    assert X.shape == (420, 4) and y.sum() == 20
+    assert run_cost.make_data("S1", 210, 2)[0].shape == (210, 2)
+    assert run_cost.build("G3A2_brute", 0)._neighbor_search == "brute"
+    assert run_cost.build("G3A2_kd_tree", 0)._neighbor_search == "kd_tree"
+    assert type(run_cost.build("ats_v01", 0)).__module__.startswith("experiments.legacy_v01")
+    assert run_cost.slope([100, 1000, 10000], [0.1, 1.0, 10.0]) == pytest.approx(1.0)
+    assert np.isnan(run_cost.slope([100], [1.0]))
+    arguments = ["--output", str(tmp_path), "--methods", "smote", "G0A2", "--data", "blobs"]
+    run_cost.main([*arguments, "--sizes", "600", "1200", "--dimensions", "--limit", "60"])
+    runs = pd.read_csv(tmp_path / "runs.csv")
+    assert set(runs["status"]) == {"ok"}
+    assert runs.groupby(["method", "n"])["warmup"].sum().eq(1).all()
+    summary = pd.read_csv(tmp_path / "summary.csv").set_index(["method", "n"])
+    assert (summary["calls"] == 5).all() and (summary["seconds"] > 0).all()
+    assert summary.loc[("G0A2", 600), "stage_accept"] >= 0
+    assert summary.loc[("smote", 1200), "generated"] == 1200 - 2 * 57
+    assert len(pd.read_csv(tmp_path / "slopes.csv")) == 2
+    before = len(runs)
+    run_cost.main([*arguments, "--sizes", "600", "--dimensions", "--limit", "60"])
+    assert len(pd.read_csv(tmp_path / "runs.csv")) == before

@@ -90,6 +90,8 @@ def cell_contrasts(rows, cells, design=None, contrasts=None, level=0.95):
     if design is not None:
         chosen = cells[cells["designs"].str.split(";").apply(lambda names: design in names)]
     table = differences(rows[rows["cell"].isin(chosen["cell"])])
+    if not len(table):
+        return pd.DataFrame(columns=["cell", "contrast", "mean", "verdict", "family", "q"])
     if contrasts is not None:
         table = table[[c for c in contrasts if c in table.columns]]
     out = summarize(table, level=level).merge(chosen, on="cell")

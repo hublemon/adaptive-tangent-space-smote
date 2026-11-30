@@ -3,7 +3,7 @@
 Every function takes tidy tables produced by :mod:`analysis.report` and writes
 one PNG. Colours follow a fixed role assignment: categorical series take the
 slots of ``SERIES`` in order, polarity (a difference around zero) uses the
-blue-grey-red diverging map, and text is always drawn in the text inks.
+red-grey-blue diverging map, and text is always drawn in the text inks.
 """
 
 import matplotlib
@@ -25,6 +25,10 @@ MARKERS = ["o", "s", "^", "D", "v", "P", "X", "*"]
 # Negative differences are red, positive blue, zero neutral grey.
 DIVERGING = LinearSegmentedColormap.from_list("red_grey_blue", ["#ec4647", "#efefef", "#257de0"])
 VERDICT_MARK = {"gain": "▲", "harm": "▼", "equivalent": "=", "undetermined": "·", "no data": ""}
+VERDICT_NOTE = (
+    "▲ gain   ▼ harm   = equivalent   · undetermined   (95% interval vs ROPE ±0.005)   "
+    "* FDR q < 0.05"
+)
 
 
 def style():
@@ -66,27 +70,55 @@ def style():
     )
 
 
-def _save(fig, path):
+def _finish(fig, path, title, handles=None, names=None, note=None, columns=4):
+    """Title above, legend and note below the axes, then save."""
+    fig.suptitle(title, x=0.01, y=1.04, ha="left", va="bottom", fontsize=11, fontweight="bold")
+    bottom = -0.03
+    if handles:
+        legend = fig.legend(
+            handles,
+            names,
+            loc="upper left",
+            bbox_to_anchor=(0.01, bottom),
+            ncol=min(columns, len(names)),
+        )
+        rows = int(np.ceil(len(names) / min(columns, len(names))))
+        bottom -= 0.075 * rows * (3.2 / fig.get_figheight())
+        legend.set_in_layout(True)
+    if note:
+        fig.text(0.01, bottom - 0.02, note, fontsize=8, color=MUTED, ha="left", va="top")
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)
     return path
 
 
-def phase_diagram(cells, path, title, x="n_min", y="r", x_label=None, y_label=None):
+def phase_diagram(
+    cells,
+    path,
+    title,
+    x="n_min",
+    y="r",
+    x_label=None,
+    y_label=None,
+    bar_label="mean paired ΔAP",
+    marks=None,
+    note=VERDICT_NOTE,
+):
     """Heatmaps of a paired difference over a two-factor grid, one panel per family.
 
     ``cells`` needs ``family``, the two grid columns, ``mean``, ``verdict``,
     ``significant`` (FDR-adjusted) and ``constructed`` (the result is fixed by
-    the design, not by the data). Each cell shows its mean and verdict mark;
-    constructed cells are hatched.
+    the design, not by the data). Each cell shows its mean and the mark of its
+    verdict; constructed cells are hatched.
     """
     style()
+    marks = VERDICT_MARK if marks is None else marks
     families = list(dict.fromkeys(cells["family"]))
     limit = max(0.01, float(np.nanmax(np.abs(cells["mean"]))))
     norm = TwoSlopeNorm(vmin=-limit, vcenter=0, vmax=limit)
     fig, axes = plt.subplots(
-        1, len(families), figsize=(4.6 * len(families) + 0.8, 3.4), squeeze=False, sharey=True
+        1, len(families), figsize=(4.4 * len(families) + 1.0, 3.3), squeeze=False, sharey=True
     )
     for ax, family in zip(axes[0], families):
         part = cells[cells["family"] == family]
@@ -104,17 +136,16 @@ def phase_diagram(cells, path, title, x="n_min", y="r", x_label=None, y_label=No
                     )
                 )
             if np.isfinite(row.mean):
-                mark = VERDICT_MARK.get(row.verdict, "")
                 star = "*" if row.significant else ""
                 ax.text(
                     i + 0.5,
                     j + 0.5,
-                    f"{row.mean:+.3f}{star}\n{mark}",
+                    f"{row.mean:+.3f}{star}\n{marks.get(row.verdict, '')}",
                     ha="center",
                     va="center",
                     fontsize=8,
                     color=TEXT,
-                    bbox=dict(facecolor=SURFACE, alpha=0.75, edgecolor="none", pad=1.2)
+                    bbox=dict(facecolor=SURFACE, alpha=0.8, edgecolor="none", pad=1.2)
                     if row.constructed
                     else None,
                 )
@@ -129,22 +160,12 @@ def phase_diagram(cells, path, title, x="n_min", y="r", x_label=None, y_label=No
     axes[0][0].set_ylabel(y_label or y)
     mappable = plt.cm.ScalarMappable(norm=norm, cmap=DIVERGING)
     bar = fig.colorbar(mappable, ax=axes[0].tolist(), fraction=0.035, pad=0.03)
-    bar.set_label("mean paired ΔAP (blue: arm better, red: reference better)", color=MUTED)
+    bar.set_label(bar_label, color=MUTED)
     bar.outline.set_visible(False)
-    handles = [
-        Patch(facecolor=SURFACE, edgecolor=NEUTRAL, hatch="////", label="fixed by construction")
-    ]
-    fig.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.06, -0.1), ncol=1)
-    fig.text(
-        0.36,
-        -0.075,
-        "▲ gain   ▼ harm   = equivalent   · undetermined   (interval vs ROPE ±0.005)   "
-        "* FDR q < 0.05",
-        fontsize=8,
-        color=MUTED,
-    )
-    fig.suptitle(title, x=0.06, ha="left", fontsize=11, fontweight="bold")
-    return _save(fig, path)
+    handles = None
+    if cells["constructed"].any():
+        handles = [Patch(facecolor=SURFACE, edgecolor=NEUTRAL, hatch="////")]
+    return _finish(fig, path, title, handles, ["fixed by construction"] if handles else None, note)
 
 
 def contrast_forest(table, path, title, rope=0.005):
@@ -155,15 +176,15 @@ def contrast_forest(table, path, title, rope=0.005):
     """
     style()
     panels = list(dict.fromkeys(table["panel"]))
+    order = list(dict.fromkeys(table["contrast"]))[::-1]
     fig, axes = plt.subplots(
         1,
         len(panels),
-        figsize=(4.4 * len(panels), 0.42 * table["contrast"].nunique() + 1.6),
+        figsize=(4.6 * len(panels), 0.42 * len(order) + 1.2),
         squeeze=False,
         sharey=True,
         sharex=True,
     )
-    order = list(dict.fromkeys(table["contrast"]))[::-1]
     labels = table.drop_duplicates("contrast").set_index("contrast")["label"]
     for ax, panel in zip(axes[0], panels):
         part = table[table["panel"] == panel].set_index("contrast")
@@ -191,31 +212,24 @@ def contrast_forest(table, path, title, rope=0.005):
         ax.set_xlabel("paired ΔAP")
         ax.grid(axis="y", visible=False)
         ax.tick_params(axis="y", length=0, labelcolor=TEXT)
-    fig.suptitle(title, x=0.02, ha="left", fontsize=11, fontweight="bold")
-    fig.text(
-        0.02,
-        -0.02,
-        f"Grey band: ROPE ±{rope}. Bars: family-wise corrected BCa intervals.",
-        fontsize=8,
-        color=MUTED,
-    )
-    fig.subplots_adjust(wspace=0.45)
-    return _save(fig, path)
+    fig.subplots_adjust(wspace=0.5)
+    note = f"Grey band: ROPE ±{rope}. Bars: BCa intervals at the family-wise level 1 − 0.05/14."
+    return _finish(fig, path, title, note=note)
 
 
 def spread_curve(curve, points, path, title):
     """AP of SMOTE as its spread varies, with other arms overlaid as labelled points.
 
-    ``curve``: ``panel``, ``spread``, ``ap`` (one row per spread level, ordered).
+    ``curve``: ``panel``, ``spread``, ``ap`` (one row per spread level).
     ``points``: ``panel``, ``arm``, ``spread``, ``ap``, ``ap_low``, ``ap_high``.
     """
     style()
     panels = list(dict.fromkeys(curve["panel"]))
-    fig, axes = plt.subplots(1, len(panels), figsize=(3.5 * len(panels), 3.2), squeeze=False)
+    fig, axes = plt.subplots(1, len(panels), figsize=(3.3 * len(panels), 3.0), squeeze=False)
     arms = list(dict.fromkeys(points["arm"]))
     for ax, panel in zip(axes[0], panels):
         line = curve[curve["panel"] == panel].sort_values("spread")
-        ax.plot(line["spread"], line["ap"], "-o", color=NEUTRAL, label="SMOTE at spread s")
+        ax.plot(line["spread"], line["ap"], "-o", color=NEUTRAL, label="SMOTE at spread s (0 to 1)")
         for index, arm in enumerate(arms):
             row = points[(points["panel"] == panel) & (points["arm"] == arm)]
             if not len(row):
@@ -234,13 +248,16 @@ def spread_curve(curve, points, path, title):
                 zorder=3,
             )
         ax.set_title(panel)
-        ax.set_xlabel("spread (distance to nearest minority row / neighbour scale)")
+        ax.set_xlabel("spread")
         ax.set_xlim(left=-0.01)
     axes[0][0].set_ylabel("AP (mean of kNN, RF, HGB)")
+    fig.subplots_adjust(wspace=0.32)
     handles, names = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, names, loc="lower left", bbox_to_anchor=(0.02, -0.08), ncol=len(names))
-    fig.suptitle(title, x=0.02, ha="left", fontsize=11, fontweight="bold")
-    return _save(fig, path)
+    note = (
+        "Spread: mean distance from a synthetic row to the nearest training minority row, over "
+        "the minority 5-NN scale. Bars: 95% BCa intervals of the arm's mean AP."
+    )
+    return _finish(fig, path, title, handles, names, note)
 
 
 def series_lines(
@@ -259,6 +276,7 @@ def series_lines(
     logx=False,
     logy=False,
     labels=None,
+    note=None,
 ):
     """Lines of ``y`` over ``x`` for up to eight series, optionally in small multiples."""
     style()
@@ -267,7 +285,11 @@ def series_lines(
     if len(names) > len(SERIES):
         raise ValueError("More series than categorical slots; fold or facet them.")
     fig, axes = plt.subplots(
-        1, len(panels), figsize=(4.2 * len(panels), 3.3), squeeze=False, sharey=not logy
+        1,
+        len(panels),
+        figsize=(max(6.4, 4.4 * len(panels)), 3.2),
+        squeeze=False,
+        sharey=not logy,
     )
     for ax, name in zip(axes[0], panels):
         part = table if name is None else table[table[panel] == name]
@@ -299,15 +321,13 @@ def series_lines(
         ax.set_xlabel(x_label)
     axes[0][0].set_ylabel(y_label)
     handles, legend_names = axes[0][0].get_legend_handles_labels()
-    fig.legend(
-        handles,
-        legend_names,
-        loc="lower left",
-        bbox_to_anchor=(0.02, -0.02 - 0.05 * ((len(legend_names) - 1) // 4 + 1)),
-        ncol=min(4, len(legend_names)),
-    )
-    fig.suptitle(title, x=0.02, ha="left", fontsize=11, fontweight="bold")
-    return _save(fig, path)
+    if len(panels) > 1:
+        seen = dict(zip(legend_names, handles))
+        for ax in axes[0][1:]:
+            for handle, name in zip(*ax.get_legend_handles_labels()):
+                seen.setdefault(name, handle)
+        legend_names, handles = list(seen), list(seen.values())
+    return _finish(fig, path, title, handles, legend_names, note, columns=3)
 
 
 def stacked_shares(table, path, title, category, parts, labels, panel=None, x_label=""):
@@ -315,7 +335,7 @@ def stacked_shares(table, path, title, category, parts, labels, panel=None, x_la
     style()
     panels = list(dict.fromkeys(table[panel])) if panel else [None]
     fig, axes = plt.subplots(
-        1, len(panels), figsize=(3.4 * len(panels), 3.1), squeeze=False, sharey=True
+        1, len(panels), figsize=(3.6 * len(panels), 3.0), squeeze=False, sharey=True
     )
     for ax, name in zip(axes[0], panels):
         part = table if name is None else table[table[panel] == name]
@@ -328,7 +348,7 @@ def stacked_shares(table, path, title, category, parts, labels, panel=None, x_la
                 positions,
                 values,
                 bottom=bottom,
-                width=0.5,
+                width=0.32,
                 color=SERIES[index],
                 edgecolor=SURFACE,
                 linewidth=1.5,
@@ -343,9 +363,7 @@ def stacked_shares(table, path, title, category, parts, labels, panel=None, x_la
             ax.set_title(str(name))
     axes[0][0].set_ylabel("share of synthetic rows")
     handles, names = axes[0][0].get_legend_handles_labels()
-    fig.legend(handles, names, loc="lower left", bbox_to_anchor=(0.02, -0.08), ncol=len(names))
-    fig.suptitle(title, x=0.02, ha="left", fontsize=11, fontweight="bold")
-    return _save(fig, path)
+    return _finish(fig, path, title, handles, names)
 
 
 def critical_difference(ranks, critical_difference, path, title, highlight=()):
@@ -353,18 +371,47 @@ def critical_difference(ranks, critical_difference, path, title, highlight=()):
     style()
     ranks = ranks.sort_values()
     count = len(ranks)
-    fig, ax = plt.subplots(figsize=(7.4, 0.3 * count + 1.6))
+    fig, ax = plt.subplots(figsize=(7.6, 0.3 * count + 1.6))
     low, high = 1, max(count, int(np.ceil(ranks.max())))
     ax.set_xlim(low - 0.2, high + 0.2)
-    ax.set_ylim(-(count / 2 + 1.5), 1.6)
+    ax.set_ylim(-(count / 2 + 1.5) * 0.55 - 0.3, 1.6)
     ax.hlines(0, low, high, color=TEXT, linewidth=1)
     for tick in range(low, high + 1):
         ax.vlines(tick, 0, 0.12, color=TEXT, linewidth=1)
         ax.text(tick, 0.25, str(tick), ha="center", va="bottom", fontsize=8, color=MUTED)
+    values = ranks.to_numpy()
+    groups = []
+    if np.isfinite(critical_difference):
+        ax.plot([low, low + critical_difference], [1.15, 1.15], color=TEXT, linewidth=2)
+        ax.text(
+            low + critical_difference / 2,
+            1.25,
+            f"critical difference = {critical_difference:.2f}",
+            ha="center",
+            va="bottom",
+            fontsize=8,
+        )
+        # Maximal runs of methods whose average ranks differ by less than the CD.
+        for start in range(count):
+            end = start
+            while end + 1 < count and values[end + 1] - values[start] <= critical_difference:
+                end += 1
+            if end > start and not any(s <= start and end <= e for s, e in groups):
+                groups.append((start, end))
+    for depth, (start, end) in enumerate(groups):
+        height = -0.16 - 0.1 * depth
+        ax.plot(
+            [values[start] - 0.03, values[end] + 0.03],
+            [height, height],
+            color=TEXT,
+            linewidth=3,
+            solid_capstyle="butt",
+        )
+    offset = 0.16 + 0.1 * len(groups)
     half = (count + 1) // 2
     for index, (name, rank) in enumerate(ranks.items()):
         left = index < half
-        level = -(index + 1) * 0.55 if left else -(count - index) * 0.55
+        level = -offset - ((index + 1) if left else (count - index)) * 0.5
         edge = low - 0.15 if left else high + 0.15
         colour = SERIES[0] if name in highlight else NEUTRAL
         ax.plot([rank, rank, edge], [0, level, level], color=colour, linewidth=1.2)
@@ -372,44 +419,18 @@ def critical_difference(ranks, critical_difference, path, title, highlight=()):
         ax.text(
             edge,
             level,
-            f"{name} ({rank:.2f})" if left else f"({rank:.2f}) {name}",
+            f"{name}  {rank:.2f} " if left else f" {rank:.2f}  {name}",
             ha="right" if left else "left",
             va="center",
             fontsize=8,
             color=TEXT,
         )
-    if np.isfinite(critical_difference):
-        ax.plot([low, low + critical_difference], [1.15, 1.15], color=TEXT, linewidth=2)
-        ax.text(
-            low + critical_difference / 2,
-            1.25,
-            f"CD = {critical_difference:.2f}",
-            ha="center",
-            va="bottom",
-            fontsize=8,
-        )
-        # Bars join maximal groups of methods whose ranks differ by less than the CD.
-        values = ranks.to_numpy()
-        groups, start = [], 0
-        for end in range(count):
-            while values[end] - values[start] > critical_difference:
-                start += 1
-            if end > start and (not groups or groups[-1][0] != start):
-                groups.append([start, end])
-            elif end > start:
-                groups[-1][1] = end
-        for depth, (start, end) in enumerate(groups):
-            height = -0.18 - 0.11 * (depth % 3)
-            ax.plot(
-                [values[start] - 0.03, values[end] + 0.03],
-                [height, height],
-                color=TEXT,
-                linewidth=3,
-                solid_capstyle="butt",
-            )
+    ax.set_ylim(-offset - (half + 1) * 0.5, 1.7)
     ax.axis("off")
-    ax.set_title(title)
-    return _save(fig, path)
+    note = (
+        "Thick bars join methods whose average ranks differ by less than the critical difference."
+    )
+    return _finish(fig, path, title, note=note)
 
 
 def labelled_scatter(
@@ -417,7 +438,7 @@ def labelled_scatter(
 ):
     """Scatter with every point named; highlighted points are blue, the rest grey."""
     style()
-    fig, ax = plt.subplots(figsize=(6.4, 4.2))
+    fig, ax = plt.subplots(figsize=(7.0, 4.4))
     emphasised = table[label].isin(highlight)
     ax.plot(
         table.loc[~emphasised, x],
@@ -445,7 +466,7 @@ def labelled_scatter(
             color=GRID,
             linewidth=1.5,
             zorder=0,
-            label="Pareto front",
+            label="best AP at or below this cost",
         )
     for row in table.itertuples():
         ax.annotate(
@@ -460,9 +481,8 @@ def labelled_scatter(
         ax.set_xscale("log")
     ax.set_xlabel(x_label)
     ax.set_ylabel(y_label)
-    ax.set_title(title)
-    ax.legend(loc="lower right")
-    return _save(fig, path)
+    handles, names = ax.get_legend_handles_labels()
+    return _finish(fig, path, title, handles, names)
 
 
 def dot_intervals(
@@ -470,19 +490,18 @@ def dot_intervals(
 ):
     """Sorted dot plot with intervals, coloured by a two-level prior classification."""
     style()
-    table = table.sort_values(value)
-    fig, ax = plt.subplots(figsize=(6.4, 0.24 * len(table) + 1.4))
+    table = table.sort_values(value).reset_index(drop=True)
+    fig, ax = plt.subplots(figsize=(6.6, 0.24 * len(table) + 1.2))
     ax.axvspan(-rope, rope, color="#efefef", zorder=0)
     ax.axvline(0, color=NEUTRAL, linewidth=1)
-    levels = list(dict.fromkeys(sorted(table[group].unique(), reverse=True)))
+    levels = sorted(table[group].dropna().unique())
     for index, level in enumerate(levels):
         part = table[table[group] == level]
-        positions = [list(table[label]).index(name) for name in part[label]]
-        colour = SERIES[0] if index == 0 else NEUTRAL
-        ax.hlines(positions, part[low], part[high], color=colour, linewidth=1.5)
+        colour = SERIES[0] if level == "gain" else NEUTRAL
+        ax.hlines(part.index, part[low], part[high], color=colour, linewidth=1.5)
         ax.plot(
             part[value],
-            positions,
+            part.index,
             MARKERS[index],
             color=colour,
             label=(group_labels or {}).get(level, str(level)),
@@ -491,6 +510,6 @@ def dot_intervals(
     ax.tick_params(axis="y", length=0, labelcolor=TEXT)
     ax.grid(axis="y", visible=False)
     ax.set_xlabel(x_label)
-    ax.set_title(title)
-    ax.legend(loc="lower right")
-    return _save(fig, path)
+    handles, names = ax.get_legend_handles_labels()
+    note = f"Grey band: ROPE ±{rope}."
+    return _finish(fig, path, title, handles, names, note)
