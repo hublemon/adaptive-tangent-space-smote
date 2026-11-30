@@ -1,0 +1,6 @@
+#!/bin/sh
+# AI/봇 귀속 표기가 들어간 커밋 메시지를 거부한다.
+if grep -Eiq '^(co-authored-by|claude-session|generated-by):|generated with \[?claude' "$1"; then
+  echo "commit-msg: AI 귀속 표기(Co-Authored-By 등)는 이 저장소에서 허용되지 않습니다." >&2
+  exit 1
+fi

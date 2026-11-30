@@ -1,0 +1,24 @@
+#!/bin/sh
+# 푸시되는 새 커밋의 author/committer가 모두 hublemon인지, 귀속 표기가 없는지 확인한다.
+name="hublemon"
+email="$(git config --local user.email)"
+zero="0000000000000000000000000000000000000000"
+[ -n "$email" ] || { echo "pre-push: 저장소 로컬 user.email이 비어 있습니다." >&2; exit 1; }
+while read -r lref lsha rref rsha; do
+  [ "$lsha" = "$zero" ] && continue                      # 브랜치 삭제
+  if [ "$rsha" = "$zero" ] || ! git cat-file -e "$rsha" 2>/dev/null; then
+    commits=$(git rev-list "$lsha" --not --remotes)      # 새 브랜치 또는 로컬에 없는 원격 커밋
+  else
+    commits=$(git rev-list "$rsha..$lsha")
+  fi
+  for c in $commits; do
+    ident=$(git log -1 --format='%an|%ae|%cn|%ce' "$c")
+    if [ "$ident" != "$name|$email|$name|$email" ]; then
+      echo "pre-push: $c 의 작성자/커미터가 다릅니다: $ident" >&2; exit 1
+    fi
+    if git log -1 --format='%B' "$c" | grep -Eiq '^(co-authored-by|claude-session|generated-by):|generated with \[?claude'; then
+      echo "pre-push: $c 에 AI 귀속 표기가 있습니다." >&2; exit 1
+    fi
+  done
+done
+exit 0
